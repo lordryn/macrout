@@ -1,132 +1,66 @@
-# Macrout 2.1: The Automation IDE
+# Macrout 3.0 — Native Windows Automation NLE
 
-Macrout is a powerful, open-source automation tool designed to be more than just a "tape recorder" for your mouse. It is an **Automation Non-Linear Editor (NLE)** that treats input events as editable objects, allowing for precise tuning, logic adjustment, and robust playback.
+Macrout is an **Automation Non-Linear Editor (NLE)** for Windows that treats mouse and keyboard input events as discrete, editable timeline objects rather than a flat tape recording.
 
-Built with **Python** and **PyQt5**, Macrout 2.1 features a modular Object-Oriented architecture, separating the recording logic from the playback engine for maximum stability.
-![Recording 2026-01-15 215240](https://github.com/user-attachments/assets/daf2e819-280e-4518-a7e4-a7c8853563f3)
+Ported in **v3.0** from Python/PyQt5 to **native C# / .NET 8 (WPF + Win32 `SetWindowsHookEx` & `SendInput`)**, Macrout runs with zero Python runtime or pip dependencies, Per-Monitor V2 DPI accuracy, sub-millisecond `Stopwatch` timing, and full backward compatibility with Macrout v2/v1 `.json` macro files.
 
----
-
-## ✨ New in v2.1
-
-### 📑 Organization Flags
-
-Long macros are hard to read. Macrout 2.1 introduces **Flags**—non-executable comment rows that span the entire table. Use them to label sections of your macro (e.g., *"--- BOSS PHASE ---"* or *"--- INVENTORY SORT ---"*).
-
-### 🖱️ Safe Drag & Drop
-
-Reordering events is now safer and more precise. Dragging rows triggers a context menu asking whether to **Insert Above** or **Insert Below** the target, preventing accidental overwrites or UI glitches common in standard list widgets.
-
-### 📋 Context Power Tools
-
-A robust right-click menu provides full IDE-like control:
-
-* **Cut / Copy / Paste** – Move events reliably between sections.
-* **Duplicate** – Quickly clone complex event chains.
-* **Insert Wait** – Manually add pause events without recording them.
+![Macrout Preview](https://github.com/user-attachments/assets/daf2e819-280e-4518-a7e4-a7c8853563f3)
 
 ---
 
-## 🔑 Core Features
+## ✨ What's New in v3.0 (Native Port & Cleanup)
 
-### 🧠 Intelligent Event Engine
-
-Unlike basic clickers that play back a flat recording, Macrout treats every action as a discrete object.
-
-* **Atomic Precision**
-  Clicks are split into `MouseDown` and `MouseUp` events, allowing hold durations to be tuned down to the millisecond.
-
-* **Smart Delete**
-  Deleting a `Press` event automatically detects and removes the matching `Release` to prevent stuck keys.
-
----
-
-### 👁️ Visual Execution Tracking
-
-* **Live Highlighting**
-  The UI highlights the exact line of execution in real time, functioning as a visual debugger.
-
-* **Live Dashboard**
-  Real-time tracking of mouse coordinates, loop counts, and estimated total runtime.
+* **100% Native Windows Engine (`Macrout.Core`)**
+  * Dedicated low-level Win32 hook pump (`WH_MOUSE_LL` & `WH_KEYBOARD_LL`) that ignores synthetic/injected events and OS key-repeat spam so holding a key records a clean atomic `Press` → `Release` pair.
+  * Native `SendInput` playback using virtual-desktop normalized coordinates and hardware scan codes (`MapVirtualKey`) for multi-monitor and game compatibility.
+  * Automatic held-input tracking guarantees any pressed mouse buttons or keys are cleanly released on stop or emergency abort.
+* **Fixes & Cleanups Over v2.1**
+  * **Full Clipboard Support**: Working **Cut (`Ctrl+X`)**, **Copy (`Ctrl+C`)**, **Paste (`Ctrl+V`)**, and **Duplicate (`Ctrl+D`)** (previously unimplemented stubs in v2.1).
+  * **Section Flags (`Ctrl+G`)**: Styled emerald section divider rows that retain their formatting during live execution highlighting.
+  * **Paired Coordinate Jitter (`Pos Jitter`)**: Humanization pixel variance now works on recorded `Mouse Press` / `Mouse Release` pairs—keeping stationary click releases aligned with jittered press targets so humanized clicks never turn into accidental drags.
+  * **Self-Recording Protection**: Automatically filters out the Record/Stop hotkey chord and clicks inside Macrout's own window.
+  * **Safe Drag & Drop + Hide Releases**: Reordering (`Insert Above` / `Insert Below`) and live row highlighting stay properly synchronized even when `Hide Release Events` is enabled.
+  * **Restored Playback Telemetry**: Brought back **"Set Start Line (`▶`)"** (begin Loop 1 from any chosen row) and live loop/remaining time countdowns.
 
 ---
 
-### 🛠️ Editor Tools
+## 🏗️ Project Architecture
 
-* **Sync Coordinates**
-  Editing the X/Y position of a `MouseDown` automatically updates the matching `MouseUp`.
-
-* **Humanization (Variance)**
-  Built-in jitter support adds random pixel offsets to clicks to simulate human behavior.
-
----
-
-## 📦 Installation
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/lordryn/macrout.git
-cd macrout
-```
-
-### 2. Install Dependencies
-
-Macrout relies on `pynput` for low-level input hooks and `PyQt5` for the graphical interface.
-
-```bash
-pip install -r requirements.txt
-```
-
-### 3. Run the Application
-
-```bash
-python main.py
+```text
+Macrout.sln
+├── src/
+│   ├── Macrout.Core/        # Pure .NET 8 domain, JSON serializer, timeline NLE logic & Win32 P/Invoke engine
+│   └── Macrout.App/         # Per-Monitor V2 DPI-aware .NET 8 WPF dark NLE desktop application
+└── tests/
+    └── Macrout.Tests/       # xUnit test suite (v1/v2 JSON compatibility, pairing, reordering, playback & fail-safe)
 ```
 
 ---
 
-## 🎮 Usage Guide
+## 🚀 Build, Test & Publish
 
-### 1. Recording
+Requires the **.NET 8 SDK** on Windows 10/11.
 
-1. Click **Record** or press `<Ctrl> + <Alt> + R`.
-2. Perform your actions. Macrout captures mouse presses/releases and keystrokes.
-3. Press the hotkey again to stop recording.
+```powershell
+# Run unit tests
+dotnet test Macrout.sln
 
----
+# Run Macrout
+dotnet run --project src/Macrout.App/Macrout.App.csproj
 
-### 2. Editing & Organizing
-
-* **Reorder**
-  Drag rows to a new position and select **Insert Above** or **Insert Below** from the popup menu.
-
-* **Add Comments (Flags)**
-  Right-click and select **Insert Flag**. The row turns green; type your note in the first column.
-
-* **Modify**
-  Double-click any editable cell (coordinates, delay, variance) to make changes. The **Type** column is locked for safety on standard events.
+# Publish standalone single-file native executable
+dotnet publish src/Macrout.App/Macrout.App.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
+```
 
 ---
 
-### 3. Playback
+## 🎮 Usage & Shortcuts
 
-1. Set the number of **Loops** (`0` for infinite).
-2. Click **Play** or press `<Ctrl> + <Alt> + P`.
-3. The interface locks to prevent editing during execution.
-4. **Emergency Stop:** Move the mouse to the top-left corner of the screen to trigger the fail-safe.
-
----
-
-## 🗺️ Roadmap
-
-Macrout is evolving from a script into a platform. Planned enhancements include:
-
-* **📸 Visual Thumbnails**
-  Capture small screenshots around the cursor during recording to display as event thumbnails.
-
-* **💾 Project Files**
-  Save and load macros with relative paths and metadata descriptions.
-
-* **🖼️ Image Recognition**
-  Conditional logic such as *"Wait until Image X appears on screen"*.
+| Action | Default Shortcut | Notes |
+| :--- | :--- | :--- |
+| **Start / Stop Recording** | `Ctrl+Alt+R` | Configurable via **Settings → Configure Global Hotkeys** (supports key capture & `<ctrl>+<alt>+r` syntax) |
+| **Start / Stop Playback** | `Ctrl+Alt+P` | Configurable global hotkey |
+| **Emergency Fail-Safe** | Move cursor to `(0, 0)` | Moving the mouse into the top-left corner (`<= 5px`) immediately aborts playback and releases held inputs |
+| **Cut / Copy / Paste / Duplicate** | `Ctrl+X` / `C` / `V` / `D` | Works across single or multi-row selections |
+| **Insert Section Flag / Wait** | `Ctrl+G` / `Ctrl+W` | Inserts non-executable comment header or `1.0s` pause |
+| **Delete Selected** | `Delete` | Honors **Smart Delete** to remove matching release events automatically |
