@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using Macrout.Core.Input;
+using Macrout.Core.Interop;
 
 namespace Macrout.App.Dialogs;
 
@@ -22,6 +24,11 @@ public partial class HotkeyDialog : Window
         ResultPlayHotkey = playHotkey;
         RecordHotkeyBox.Text = recordHotkey.ToDisplayString();
         PlayHotkeyBox.Text = playHotkey.ToDisplayString();
+
+        SourceInitialized += (_, _) =>
+        {
+            Win32WindowInterop.ApplyDarkChromeAndRoundedCorners(new WindowInteropHelper(this).Handle);
+        };
     }
 
     public HotkeyBinding ResultRecordHotkey { get; private set; }

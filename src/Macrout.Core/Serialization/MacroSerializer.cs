@@ -1,12 +1,15 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using Macrout.Core.Blueprints;
 using Macrout.Core.Models;
+using Macrout.Core.Sensors;
 
 namespace Macrout.Core.Serialization;
 
 /// <summary>
-/// Serializes and deserializes Macrout event lists.
-/// Fully backward-compatible with Macrout Python v2.x JSON files and tolerant of legacy v1 files.
+/// Serializes and deserializes Macrout event timelines and extended v3.1 Blueprint + Sensor documents.
+/// Pure linear timelines continue to serialize as flat JSON arrays for 100% Python v2 / v3.0 backward compatibility.
 /// </summary>
 public static class MacroSerializer
 {
@@ -17,20 +20,57 @@ public static class MacroSerializer
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
         {
-            writer.WriteStartArray();
-            foreach (var ev in events)
-            {
-                WriteEvent(writer, ev);
-            }
-            writer.WriteEndArray();
+            WriteEventsArray(writer, events);
         }
 
-        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    public static string SerializeDocument(MacroDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        if (!document.RequiresExtendedEnvelope)
+        {
+            return Serialize(document.Events);
+        }
+
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("schemaVersion", "3.1");
+            writer.WriteString("mode", document.Mode == MacroWorkspaceMode.Blueprint ? "blueprint" : "timeline");
+
+            writer.WritePropertyName("events");
+            WriteEventsArray(writer, document.Events);
+
+            writer.WritePropertyName("sensors");
+            writer.WriteStartArray();
+            foreach (var s in document.Sensors)
+            {
+                WriteSensor(writer, s);
+            }
+            writer.WriteEndArray();
+
+            writer.WritePropertyName("graph");
+            WriteGraph(writer, document.Graph);
+
+            writer.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     public static void SaveToFile(string filePath, IEnumerable<MacroEvent> events)
     {
         var json = Serialize(events);
+        File.WriteAllText(filePath, json);
+    }
+
+    public static void SaveDocumentToFile(string filePath, MacroDocument document)
+    {
+        var json = SerializeDocument(document);
         File.WriteAllText(filePath, json);
     }
 
@@ -40,11 +80,20 @@ public static class MacroSerializer
         return Deserialize(json);
     }
 
-    public static List<MacroEvent> Deserialize(string json)
+    public static MacroDocument LoadDocumentFromFile(string filePath)
     {
+        var json = File.ReadAllText(filePath);
+        return DeserializeDocument(json);
+    }
+
+    public static List<MacroEvent> Deserialize(string json) => DeserializeDocument(json).Events;
+
+    public static MacroDocument DeserializeDocument(string json)
+    {
+        var docModel = new MacroDocument();
         if (string.IsNullOrWhiteSpace(json))
         {
-            return [];
+            return docModel;
         }
 
         using var doc = JsonDocument.Parse(json, new JsonDocumentOptions
@@ -63,13 +112,36 @@ public static class MacroSerializer
                  nestedEvents.ValueKind == JsonValueKind.Array)
         {
             arrayElement = nestedEvents;
+
+            var modeStr = ReadString(doc.RootElement, "mode");
+            if (string.Equals(modeStr, "blueprint", StringComparison.OrdinalIgnoreCase))
+            {
+                docModel.Mode = MacroWorkspaceMode.Blueprint;
+            }
+
+            if (doc.RootElement.TryGetProperty("sensors", out var sensorsArr) &&
+                sensorsArr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var sEl in sensorsArr.EnumerateArray())
+                {
+                    if (sEl.ValueKind == JsonValueKind.Object)
+                    {
+                        docModel.Sensors.Add(ParseSensor(sEl));
+                    }
+                }
+            }
+
+            if (doc.RootElement.TryGetProperty("graph", out var graphObj) &&
+                graphObj.ValueKind == JsonValueKind.Object)
+            {
+                docModel.Graph = ParseGraph(graphObj);
+            }
         }
         else
         {
             throw new JsonException("Macro JSON must be an array of event objects or an object containing an 'events' array.");
         }
 
-        var list = new List<MacroEvent>();
         foreach (var element in arrayElement.EnumerateArray())
         {
             if (element.ValueKind != JsonValueKind.Object)
@@ -80,11 +152,21 @@ public static class MacroSerializer
             var ev = ParseEvent(element);
             if (ev is not null)
             {
-                list.Add(ev);
+                docModel.Events.Add(ev);
             }
         }
 
-        return list;
+        return docModel;
+    }
+
+    private static void WriteEventsArray(Utf8JsonWriter writer, IEnumerable<MacroEvent> events)
+    {
+        writer.WriteStartArray();
+        foreach (var ev in events)
+        {
+            WriteEvent(writer, ev);
+        }
+        writer.WriteEndArray();
     }
 
     private static void WriteEvent(Utf8JsonWriter writer, MacroEvent ev)
@@ -141,6 +223,202 @@ public static class MacroSerializer
         writer.WriteEndObject();
     }
 
+    private static void WriteSensor(Utf8JsonWriter writer, SensorDefinition s)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("id", s.Id.ToString());
+        writer.WriteString("name", s.Name);
+        writer.WriteString("kind", s.Kind.ToString());
+        writer.WriteNumber("regionX", s.Region.X);
+        writer.WriteNumber("regionY", s.Region.Y);
+        writer.WriteNumber("regionW", s.Region.Width);
+        writer.WriteNumber("regionH", s.Region.Height);
+        writer.WriteString("ocrPreprocess", s.OcrPreprocess.ToString());
+        writer.WriteString("targetHexColor", s.TargetHexColor);
+        writer.WriteNumber("colorTolerance", s.ColorTolerance);
+        writer.WriteNumber("templateW", s.TemplateWidth);
+        writer.WriteNumber("templateH", s.TemplateHeight);
+        if (!string.IsNullOrEmpty(s.TemplateBgraBase64))
+        {
+            writer.WriteString("templateBgra", s.TemplateBgraBase64);
+        }
+        writer.WriteNumber("matchConfidence", Math.Round(s.MatchConfidenceThreshold, 4));
+        writer.WriteString("filePath", s.FilePath);
+        writer.WriteString("fileMode", s.FileMode.ToString());
+        writer.WriteString("jsonPath", s.JsonPath);
+        writer.WriteString("operator", s.Operator.ToString());
+        writer.WriteString("expectedValue", s.ExpectedValue);
+        writer.WriteString("captureVar", s.CaptureVariableName);
+        writer.WriteEndObject();
+    }
+
+    private static SensorDefinition ParseSensor(JsonElement obj)
+    {
+        var idStr = ReadString(obj, "id");
+        var id = Guid.TryParse(idStr, out var parsedId) ? parsedId : Guid.NewGuid();
+        _ = Enum.TryParse<SensorKind>(ReadString(obj, "kind"), ignoreCase: true, out var kind);
+        _ = Enum.TryParse<OcrPreprocessMode>(ReadString(obj, "ocrPreprocess"), ignoreCase: true, out var pre);
+        _ = Enum.TryParse<FileSensorReadMode>(ReadString(obj, "fileMode"), ignoreCase: true, out var fMode);
+        _ = Enum.TryParse<SensorComparisonOperator>(ReadString(obj, "operator"), ignoreCase: true, out var op);
+
+        return new SensorDefinition
+        {
+            Id = id,
+            Name = ReadString(obj, "name") ?? "Sensor",
+            Kind = kind,
+            Region = new ScreenRect(
+                ReadInt(obj, "regionX", 100),
+                ReadInt(obj, "regionY", 100),
+                Math.Max(1, ReadInt(obj, "regionW", 200)),
+                Math.Max(1, ReadInt(obj, "regionH", 50))),
+            OcrPreprocess = pre,
+            TargetHexColor = ReadString(obj, "targetHexColor") ?? "#0EA5E9",
+            ColorTolerance = ReadInt(obj, "colorTolerance", 28),
+            TemplateWidth = ReadInt(obj, "templateW", 0),
+            TemplateHeight = ReadInt(obj, "templateH", 0),
+            TemplateBgraBase64 = ReadString(obj, "templateBgra") ?? string.Empty,
+            MatchConfidenceThreshold = ReadDouble(obj, "matchConfidence", 0.88),
+            FilePath = ReadString(obj, "filePath") ?? string.Empty,
+            FileMode = fMode,
+            JsonPath = ReadString(obj, "jsonPath") ?? string.Empty,
+            Operator = op,
+            ExpectedValue = ReadString(obj, "expectedValue") ?? string.Empty,
+            CaptureVariableName = ReadString(obj, "captureVar") ?? string.Empty
+        };
+    }
+
+    private static void WriteGraph(Utf8JsonWriter writer, BlueprintGraph graph)
+    {
+        writer.WriteStartObject();
+
+        writer.WritePropertyName("nodes");
+        writer.WriteStartArray();
+        foreach (var n in graph.Nodes)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", n.Id.ToString());
+            writer.WriteString("kind", n.Kind.ToString());
+            writer.WriteString("title", n.Title);
+            writer.WriteNumber("x", Math.Round(n.X, 1));
+            writer.WriteNumber("y", Math.Round(n.Y, 1));
+            writer.WriteString("sectionName", n.SectionName);
+            if (n.SensorId.HasValue)
+            {
+                writer.WriteString("sensorId", n.SensorId.Value.ToString());
+            }
+            writer.WriteBoolean("defaultCondition", n.DefaultCondition);
+            writer.WriteNumber("duration", Math.Round(n.DurationSeconds, 4));
+            writer.WriteNumber("pollInterval", Math.Round(n.PollIntervalSeconds, 4));
+            writer.WriteNumber("loopIterations", n.LoopIterations);
+            writer.WriteNumber("targetX", n.TargetX);
+            writer.WriteNumber("targetY", n.TargetY);
+            writer.WriteNumber("offsetX", n.OffsetX);
+            writer.WriteNumber("offsetY", n.OffsetY);
+            writer.WriteString("mouseButton", n.MouseButton);
+            writer.WriteString("keyCode", n.KeyCode);
+            writer.WriteString("condOperator", n.ConditionOperator.ToString());
+            writer.WriteString("expectedValue", n.ExpectedValue);
+            writer.WriteString("secondaryValue", n.SecondaryValue);
+            writer.WriteNumber("thresholdNumber", n.ThresholdNumber);
+            writer.WriteString("captureVar", n.CaptureVariableName);
+            writer.WriteString("gateMode", n.GateMode.ToString());
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
+
+        writer.WritePropertyName("edges");
+        writer.WriteStartArray();
+        foreach (var e in graph.Edges)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", e.Id.ToString());
+            writer.WriteString("sourceNodeId", e.SourceNodeId.ToString());
+            writer.WriteString("sourcePinId", e.SourcePinId);
+            writer.WriteString("targetNodeId", e.TargetNodeId.ToString());
+            writer.WriteString("targetPinId", e.TargetPinId);
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
+
+        writer.WriteEndObject();
+    }
+
+    private static BlueprintGraph ParseGraph(JsonElement graphObj)
+    {
+        var graph = new BlueprintGraph();
+
+        if (graphObj.TryGetProperty("nodes", out var nodesArr) && nodesArr.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var nObj in nodesArr.EnumerateArray())
+            {
+                if (nObj.ValueKind != JsonValueKind.Object) continue;
+                var id = Guid.TryParse(ReadString(nObj, "id"), out var gid) ? gid : Guid.NewGuid();
+                _ = Enum.TryParse<BlueprintNodeKind>(ReadString(nObj, "kind"), ignoreCase: true, out var kind);
+                Guid? sensorId = Guid.TryParse(ReadString(nObj, "sensorId"), out var sid) ? sid : null;
+
+                var defaultCond = true;
+                if (nObj.TryGetProperty("defaultCondition", out var dcEl) &&
+                    (dcEl.ValueKind == JsonValueKind.True || dcEl.ValueKind == JsonValueKind.False))
+                {
+                    defaultCond = dcEl.GetBoolean();
+                }
+
+                _ = Enum.TryParse<SensorComparisonOperator>(ReadString(nObj, "condOperator"), ignoreCase: true, out var condOp);
+                _ = Enum.TryParse<BlueprintLogicGateMode>(ReadString(nObj, "gateMode"), ignoreCase: true, out var gateMode);
+
+                graph.Nodes.Add(new BlueprintNode
+                {
+                    Id = id,
+                    Kind = kind,
+                    Title = ReadString(nObj, "title") ?? BlueprintNode.GetDefaultTitle(kind),
+                    X = ReadDouble(nObj, "x", 100),
+                    Y = ReadDouble(nObj, "y", 100),
+                    SectionName = ReadString(nObj, "sectionName") ?? "Main Sequence",
+                    SensorId = sensorId,
+                    DefaultCondition = defaultCond,
+                    DurationSeconds = ReadDouble(nObj, "duration", 1.0),
+                    PollIntervalSeconds = ReadDouble(nObj, "pollInterval", 0.2),
+                    LoopIterations = ReadInt(nObj, "loopIterations", 3),
+                    TargetX = ReadInt(nObj, "targetX", 500),
+                    TargetY = ReadInt(nObj, "targetY", 500),
+                    OffsetX = ReadInt(nObj, "offsetX", 0),
+                    OffsetY = ReadInt(nObj, "offsetY", 0),
+                    MouseButton = ReadString(nObj, "mouseButton") ?? "left",
+                    KeyCode = ReadString(nObj, "keyCode") ?? "space",
+                    ConditionOperator = condOp,
+                    ExpectedValue = ReadString(nObj, "expectedValue") ?? string.Empty,
+                    SecondaryValue = ReadString(nObj, "secondaryValue") ?? string.Empty,
+                    ThresholdNumber = ReadDouble(nObj, "thresholdNumber", 0.0),
+                    CaptureVariableName = ReadString(nObj, "captureVar") ?? string.Empty,
+                    GateMode = gateMode
+                });
+            }
+        }
+
+        if (graphObj.TryGetProperty("edges", out var edgesArr) && edgesArr.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var eObj in edgesArr.EnumerateArray())
+            {
+                if (eObj.ValueKind != JsonValueKind.Object) continue;
+                if (Guid.TryParse(ReadString(eObj, "sourceNodeId"), out var srcId) &&
+                    Guid.TryParse(ReadString(eObj, "targetNodeId"), out var dstId))
+                {
+                    var edgeId = Guid.TryParse(ReadString(eObj, "id"), out var eid) ? eid : Guid.NewGuid();
+                    graph.Edges.Add(new BlueprintEdge
+                    {
+                        Id = edgeId,
+                        SourceNodeId = srcId,
+                        SourcePinId = ReadString(eObj, "sourcePinId") ?? string.Empty,
+                        TargetNodeId = dstId,
+                        TargetPinId = ReadString(eObj, "targetPinId") ?? string.Empty
+                    });
+                }
+            }
+        }
+
+        return graph;
+    }
+
     private static MacroEvent? ParseEvent(JsonElement obj)
     {
         var rawType = ReadString(obj, "type");
@@ -149,7 +427,6 @@ public static class MacroSerializer
             return null;
         }
 
-        // Legacy v1 flag format: {"type": "Flag: Description Here", ...}
         if (rawType.StartsWith("Flag:", StringComparison.OrdinalIgnoreCase))
         {
             return new FlagEvent(rawType);
@@ -189,7 +466,6 @@ public static class MacroSerializer
 
             "flag" => new FlagEvent(ReadString(obj, "text") ?? "--- SECTION ---"),
 
-            // Legacy v1 Mouse entry: {"type": "Mouse", "action": "press"|"release"|"click", "x": "100", "y": "200", "button_key": "left", "delay": "0.1"}
             "mouse" => ParseLegacyMouse(obj),
 
             _ => null

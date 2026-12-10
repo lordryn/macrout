@@ -1,0 +1,62 @@
+<Window x:Class="Macrout.App.Windows.ScreenPickerOverlay"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Macrout Screen Picker"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="#01000000"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="False"
+        Cursor="Cross"
+        KeyDown="Window_KeyDown"
+        MouseMove="Window_MouseMove"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown"
+        MouseLeftButtonUp="Window_MouseLeftButtonUp"
+        MouseRightButtonUp="Window_MouseRightButtonUp">
+
+    <Canvas x:Name="PickerCanvas" ClipToBounds="True">
+        <!-- Rubber-band ROI Selection Box -->
+        <Rectangle x:Name="SelectionRect"
+                   Visibility="Collapsed"
+                   Stroke="#38BDF8"
+                   StrokeThickness="1.8"
+                   StrokeDashArray="4 2"
+                   Fill="#220EA5E9"/>
+
+        <!-- Live Cursor Readout Pill -->
+        <Border x:Name="HudTooltip"
+                Background="#F00F172A"
+                BorderBrush="#38BDF8"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,6"
+                Canvas.Left="40"
+                Canvas.Top="40"
+                IsHitTestVisible="False">
+            <StackPanel>
+                <TextBlock x:Name="PromptLabel"
+                           Text="Click to pick coordinate (Esc to cancel)"
+                           FontSize="11.5"
+                           FontWeight="SemiBold"
+                           Foreground="#E2E8F0"
+                           Margin="0,0,0,4"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="ColorSwatch"
+                            Width="13" Height="13"
+                            CornerRadius="3"
+                            BorderBrush="#64748B"
+                            BorderThickness="1"
+                            Background="#000000"
+                            Margin="0,0,7,0"/>
+                    <TextBlock x:Name="ReadoutLabel"
+                               Text="(0, 0) • #000000"
+                               FontFamily="Consolas"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               Foreground="#38BDF8"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Canvas>
+</Window>

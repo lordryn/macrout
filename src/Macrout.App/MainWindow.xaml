@@ -4,587 +4,1599 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:Macrout.App.ViewModels"
+        xmlns:bp="clr-namespace:Macrout.App.Controls.Blueprints"
         mc:Ignorable="d"
-        Title="Macrout 3.0 — Native Automation NLE"
-        Width="1120" Height="700"
-        MinWidth="820" MinHeight="420"
+        Title="Macrout 3.1 — Automation NLE"
+        Width="1320" Height="780"
+        MinWidth="920" MinHeight="500"
+        WindowStyle="None"
+        AllowsTransparency="False"
         Background="{StaticResource BgDeepBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="Window_PreviewKeyDown"
+        StateChanged="Window_StateChanged"
         Closing="Window_Closing">
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="38"
+                      GlassFrameThickness="1"
+                      ResizeBorderThickness="6"
+                      CornerRadius="8"
+                      UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
 
-        <!-- 1. Top Menu Bar -->
-        <Border Grid.Row="0" Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1">
-            <Menu Padding="6,2" FontSize="12.5">
-                <MenuItem Header="_File">
-                    <MenuItem Header="_New Timeline" InputGestureText="Ctrl+N" Click="MenuNew_Click"/>
-                    <MenuItem Header="_Open Macro..." InputGestureText="Ctrl+O" Click="MenuOpen_Click"/>
-                    <MenuItem Header="_Save Macro" InputGestureText="Ctrl+S" Click="MenuSave_Click"/>
-                    <MenuItem Header="Save Macro _As..." InputGestureText="Ctrl+Shift+S" Click="MenuSaveAs_Click"/>
-                    <Separator Background="{StaticResource BorderBrushDark}"/>
-                    <MenuItem Header="E_xit" Click="MenuExit_Click"/>
-                </MenuItem>
+    <Border x:Name="WindowRootBorder"
+            BorderBrush="{StaticResource BorderBrushDark}"
+            BorderThickness="1"
+            Background="{StaticResource BgDeepBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="38"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-                <MenuItem Header="_Edit">
-                    <MenuItem Header="Cu_t" InputGestureText="Ctrl+X" Click="MenuCut_Click"/>
-                    <MenuItem Header="_Copy" InputGestureText="Ctrl+C" Click="MenuCopy_Click"/>
-                    <MenuItem Header="_Paste" InputGestureText="Ctrl+V" Click="MenuPaste_Click"/>
-                    <MenuItem Header="_Duplicate" InputGestureText="Ctrl+D" Click="MenuDuplicate_Click"/>
-                    <MenuItem Header="_Delete Selected" InputGestureText="Del" Click="MenuDelete_Click"/>
-                    <Separator Background="{StaticResource BorderBrushDark}"/>
-                    <MenuItem Header="Insert Section _Flag" InputGestureText="Ctrl+G" Click="MenuInsertFlag_Click"/>
-                    <MenuItem Header="Insert _Wait (1.0s)" InputGestureText="Ctrl+W" Click="MenuInsertWait_Click"/>
-                    <MenuItem Header="Insert Click at Current Cursor" Click="MenuInsertCursorClick_Click"/>
-                    <Separator Background="{StaticResource BorderBrushDark}"/>
-                    <MenuItem Header="Clear Timeline" Click="MenuClear_Click"/>
-                </MenuItem>
-
-                <MenuItem Header="_Playback">
-                    <MenuItem Header="Start / Stop _Recording" Click="BtnRecord_Click"/>
-                    <MenuItem Header="Start / Stop _Playback" Click="BtnPlay_Click"/>
-                    <Separator Background="{StaticResource BorderBrushDark}"/>
-                    <MenuItem Header="_Set Selected Row as Start Line" Click="BtnSetStartRow_Click"/>
-                    <MenuItem Header="Reset Start Line to Row 1" Click="MenuResetStartRow_Click"/>
-                </MenuItem>
-
-                <MenuItem Header="_Settings">
-                    <MenuItem Header="Configure Global _Hotkeys..." Click="MenuHotkeys_Click"/>
-                    <MenuItem Header="Window _Opacity..." Click="MenuOpacity_Click"/>
-                    <Separator Background="{StaticResource BorderBrushDark}"/>
-                    <MenuItem x:Name="MenuAlwaysOnTop" Header="Always on Top" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
-                    <MenuItem x:Name="MenuCompactView" Header="Compact Overlay Mode" IsCheckable="True" Click="MenuCompactView_Click"/>
-                    <Separator Background="{StaticResource BorderBrushDark}"/>
-                    <MenuItem x:Name="MenuSyncCoords" Header="Sync Press/Release Coordinates" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
-                    <MenuItem x:Name="MenuSmartDelete" Header="Smart Delete (Paired Press + Release)" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
-                    <MenuItem x:Name="MenuHideReleases" Header="Hide Release Events" IsCheckable="True" Click="MenuHideReleases_Click"/>
-                    <Separator Background="{StaticResource BorderBrushDark}"/>
-                    <MenuItem x:Name="MenuIgnoreOwnClicks" Header="Ignore Clicks on Macrout Window" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
-                    <MenuItem x:Name="MenuCornerFailSafe" Header="Top-Left Corner Emergency Fail-Safe" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
-                </MenuItem>
-            </Menu>
-        </Border>
-
-        <!-- 2. Live Telemetry Bar -->
-        <Border Grid.Row="1"
-                Background="{StaticResource BgPanelBrush}"
-                BorderBrush="{StaticResource BorderBrushDark}"
-                BorderThickness="0,0,0,1"
-                Padding="14,9">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- State Pill -->
-                <Border x:Name="StateBadgeBorder"
-                        Grid.Column="0"
-                        Background="#1E293B"
-                        BorderBrush="#334155"
-                        BorderThickness="1"
-                        CornerRadius="4"
-                        Padding="9,3"
-                        Margin="0,0,16,0"
-                        VerticalAlignment="Center">
-                    <TextBlock x:Name="StateBadgeText"
-                               Text="IDLE"
-                               FontSize="11.5"
-                               FontWeight="Bold"
-                               Foreground="#94A3B8"/>
-                </Border>
-
-                <!-- Live Cursor Readout -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
-                    <TextBlock Text="CURSOR " Foreground="{StaticResource TextMutedBrush}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="CursorPosText"
-                               Text="(0, 0)"
-                               FontFamily="Consolas"
-                               FontSize="13"
-                               FontWeight="Bold"
-                               Foreground="#38BDF8"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
-
-                <!-- Start Row Pill -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="START " Foreground="{StaticResource TextMutedBrush}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="StartLineText"
-                               Text="Line 1"
-                               FontFamily="Consolas"
-                               FontSize="12.5"
-                               FontWeight="SemiBold"
-                               Foreground="#FBBF24"
-                               Cursor="Hand"
-                               ToolTip="Click to reset start line to Line 1"
-                               MouseLeftButtonUp="StartLineText_MouseLeftButtonUp"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
-
-                <!-- Live Countdown / Active Progress -->
-                <TextBlock x:Name="CountdownText"
-                           Grid.Column="3"
-                           Text=""
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           FontFamily="Consolas"
-                           FontSize="12.5"
-                           FontWeight="SemiBold"
-                           Foreground="#34D399"/>
-
-                <!-- Loop Time -->
-                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0">
-                    <TextBlock Text="LOOP " Foreground="{StaticResource TextMutedBrush}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="LoopTimeText"
-                               Text="0.00s"
-                               FontFamily="Consolas"
-                               FontSize="13"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
-
-                <!-- Total Estimate -->
-                <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
-                    <TextBlock Text="TOTAL EST " Foreground="{StaticResource TextMutedBrush}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="TotalEstText"
-                               Text="0.00s"
-                               FontFamily="Consolas"
-                               FontSize="13"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
-
-                <!-- Hotkey Summary -->
-                <Border Grid.Column="6"
-                        Background="#0D1117"
-                        BorderBrush="{StaticResource BorderBrushDark}"
-                        BorderThickness="1"
-                        CornerRadius="4"
-                        Padding="8,3"
-                        Cursor="Hand"
-                        ToolTip="Click to configure global hotkeys"
-                        MouseLeftButtonUp="HotkeySummary_MouseLeftButtonUp">
-                    <TextBlock x:Name="HotkeySummaryText"
-                               Text="Rec: Ctrl+Alt+R  •  Play: Ctrl+Alt+P"
-                               FontFamily="Consolas"
-                               FontSize="11.5"
-                               Foreground="{StaticResource TextSecondaryBrush}"/>
-                </Border>
-            </Grid>
-        </Border>
-
-        <!-- 3. NLE Timeline DataGrid -->
-        <Grid Grid.Row="2" Margin="10,10,10,6">
-            <Border BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="1" CornerRadius="6" Background="{StaticResource BgPanelBrush}" ClipToBounds="True">
+            <!-- ================================================================= -->
+            <!-- 1. Sleek Frameless Pro NLE Title & Mode Header                    -->
+            <!-- ================================================================= -->
+            <Border Grid.Row="0"
+                    Background="{StaticResource BgPanelBrush}"
+                    BorderBrush="{StaticResource BorderBrushDark}"
+                    BorderThickness="0,0,0,1">
                 <Grid>
-                    <DataGrid x:Name="TimelineGrid"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              CanUserDeleteRows="False"
-                              CanUserReorderColumns="False"
-                              CanUserSortColumns="False"
-                              SelectionMode="Extended"
-                              SelectionUnit="FullRow"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="#1F2733"
-                              Background="Transparent"
-                              RowBackground="#131922"
-                              AlternatingRowBackground="#161D27"
-                              Foreground="{StaticResource TextPrimaryBrush}"
-                              BorderThickness="0"
-                              RowHeight="31"
-                              FontSize="12.5"
-                              AllowDrop="True"
-                              BeginningEdit="TimelineGrid_BeginningEdit"
-                              CellEditEnding="TimelineGrid_CellEditEnding"
-                              PreviewMouseLeftButtonDown="TimelineGrid_PreviewMouseLeftButtonDown"
-                              PreviewMouseMove="TimelineGrid_PreviewMouseMove"
-                              DragOver="TimelineGrid_DragOver"
-                              Drop="TimelineGrid_Drop">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-                        <DataGrid.ContextMenu>
-                            <ContextMenu Opened="TimelineContextMenu_Opened">
-                                <MenuItem Header="Cut" InputGestureText="Ctrl+X" Click="MenuCut_Click"/>
-                                <MenuItem Header="Copy" InputGestureText="Ctrl+C" Click="MenuCopy_Click"/>
-                                <MenuItem x:Name="CtxPasteItem" Header="Paste" InputGestureText="Ctrl+V" Click="MenuPaste_Click"/>
-                                <MenuItem Header="Duplicate" InputGestureText="Ctrl+D" Click="MenuDuplicate_Click"/>
+                    <!-- Left: Brand + Menus + Active File Pill -->
+                    <StackPanel Grid.Column="0"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Border Background="#13293D"
+                                BorderBrush="#0284C7"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="7,2"
+                                Margin="10,0,8,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="MACROUT"
+                                       FontSize="10.5"
+                                       FontWeight="Bold"
+                                       FontFamily="Consolas"
+                                       Foreground="#38BDF8"/>
+                        </Border>
+
+                        <Menu VerticalAlignment="Center" FontSize="12">
+                            <MenuItem Header="_File">
+                                <MenuItem Header="_New Macro" InputGestureText="Ctrl+N" Click="MenuNew_Click"/>
+                                <MenuItem Header="_Open Macro..." InputGestureText="Ctrl+O" Click="MenuOpen_Click"/>
+                                <MenuItem x:Name="MenuRecentFiles" Header="Open _Recent"/>
                                 <Separator Background="{StaticResource BorderBrushDark}"/>
-                                <MenuItem Header="Set as Playback Start Line ▶" Click="BtnSetStartRow_Click"/>
+                                <MenuItem Header="_Save Macro" InputGestureText="Ctrl+S" Click="MenuSave_Click"/>
+                                <MenuItem Header="Save Macro _As..." InputGestureText="Ctrl+Shift+S" Click="MenuSaveAs_Click"/>
                                 <Separator Background="{StaticResource BorderBrushDark}"/>
-                                <MenuItem Header="Insert Section Flag" InputGestureText="Ctrl+G" Click="MenuInsertFlag_Click"/>
-                                <MenuItem Header="Insert Wait (1.0s)" InputGestureText="Ctrl+W" Click="MenuInsertWait_Click"/>
+                                <MenuItem Header="Add _Library Folder..." Click="BtnAddLibraryFolder_Click"/>
+                                <Separator Background="{StaticResource BorderBrushDark}"/>
+                                <MenuItem Header="E_xit" Click="MenuExit_Click"/>
+                            </MenuItem>
+
+                            <MenuItem Header="_Edit">
+                                <MenuItem x:Name="MenuUndoItem" Header="_Undo" InputGestureText="Ctrl+Z" Click="BtnUndo_Click"/>
+                                <MenuItem x:Name="MenuRedoItem" Header="_Redo" InputGestureText="Ctrl+Y" Click="BtnRedo_Click"/>
+                                <Separator Background="{StaticResource BorderBrushDark}"/>
+                                <MenuItem Header="Cu_t" InputGestureText="Ctrl+X" Click="MenuCut_Click"/>
+                                <MenuItem Header="_Copy" InputGestureText="Ctrl+C" Click="MenuCopy_Click"/>
+                                <MenuItem Header="_Paste" InputGestureText="Ctrl+V" Click="MenuPaste_Click"/>
+                                <MenuItem Header="_Duplicate" InputGestureText="Ctrl+D" Click="MenuDuplicate_Click"/>
+                                <MenuItem Header="_Delete Selected" InputGestureText="Del" Click="MenuDelete_Click"/>
+                                <Separator Background="{StaticResource BorderBrushDark}"/>
+                                <MenuItem Header="Insert Section _Flag" InputGestureText="Ctrl+G" Click="MenuInsertFlag_Click"/>
+                                <MenuItem Header="Insert _Wait (1.0s)" InputGestureText="Ctrl+W" Click="MenuInsertWait_Click"/>
+                                <MenuItem Header="Pick &amp; Insert Click on Screen..." Click="BtnPickNewClick_Click"/>
                                 <MenuItem Header="Insert Click at Current Cursor" Click="MenuInsertCursorClick_Click"/>
                                 <Separator Background="{StaticResource BorderBrushDark}"/>
-                                <MenuItem Header="Delete" InputGestureText="Del" Foreground="#F87171" Click="MenuDelete_Click"/>
-                            </ContextMenu>
-                        </DataGrid.ContextMenu>
+                                <MenuItem Header="Clear Timeline" Click="MenuClear_Click"/>
+                            </MenuItem>
 
-                        <DataGrid.ColumnHeaderStyle>
-                            <Style TargetType="DataGridColumnHeader">
-                                <Setter Property="Background" Value="#1C2330"/>
-                                <Setter Property="Foreground" Value="#94A3B8"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
-                                <Setter Property="FontSize" Value="11.5"/>
-                                <Setter Property="Padding" Value="10,7"/>
-                                <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDark}"/>
-                                <Setter Property="BorderThickness" Value="0,0,1,1"/>
-                            </Style>
-                        </DataGrid.ColumnHeaderStyle>
+                            <MenuItem Header="_Playback">
+                                <MenuItem Header="Start / Stop _Recording" Click="BtnRecord_Click"/>
+                                <MenuItem Header="Start / Stop _Playback" Click="BtnPlay_Click"/>
+                                <Separator Background="{StaticResource BorderBrushDark}"/>
+                                <MenuItem Header="_Set Selected Row as Start Line" Click="BtnSetStartRow_Click"/>
+                                <MenuItem Header="Reset Start Line to Row 1" Click="MenuResetStartRow_Click"/>
+                            </MenuItem>
 
-                        <DataGrid.RowStyle>
-                            <Style TargetType="DataGridRow">
-                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-                                <Setter Property="BorderThickness" Value="0"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsRelease}" Value="True">
-                                        <Setter Property="Foreground" Value="#8899AC"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsFlag}" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource FlagRowBgBrush}"/>
-                                        <Setter Property="Foreground" Value="#34D399"/>
-                                        <Setter Property="FontWeight" Value="Bold"/>
-                                    </DataTrigger>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource SelectedRowBgBrush}"/>
-                                        <Setter Property="Foreground" Value="White"/>
-                                    </Trigger>
-                                    <DataTrigger Binding="{Binding IsActiveExecution}" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource ActiveRowBgBrush}"/>
-                                        <Setter Property="Foreground" Value="#7DD3FC"/>
-                                        <Setter Property="FontWeight" Value="SemiBold"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </DataGrid.RowStyle>
+                            <MenuItem Header="_View">
+                                <MenuItem x:Name="MenuViewLibrary" Header="Macro Library Sidebar" IsCheckable="True" IsChecked="True" Click="MenuViewPaneToggle_Click"/>
+                                <MenuItem x:Name="MenuViewInspector" Header="Right Inspector Drawer" IsCheckable="True" IsChecked="True" Click="MenuViewPaneToggle_Click"/>
+                                <Separator Background="{StaticResource BorderBrushDark}"/>
+                                <MenuItem x:Name="MenuSpatialReticles" Header="On-Screen Target Reticle Overlay" IsCheckable="True" Click="MenuSpatialReticles_Click"/>
+                                <MenuItem x:Name="MenuUnlockOverlays" Header="Unlock &amp; Drag On-Screen Targets / Boxes" IsCheckable="True" Click="MenuUnlockOverlays_Click"/>
+                                <MenuItem Header="Collapse to Floating Mini-HUD" Click="BtnCollapseMiniHud_Click"/>
+                            </MenuItem>
 
-                        <DataGrid.CellStyle>
-                            <Style TargetType="DataGridCell">
-                                <Setter Property="BorderThickness" Value="0"/>
-                                <Setter Property="Padding" Value="8,0"/>
-                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="DataGridCell">
-                                            <Border Background="{TemplateBinding Background}"
-                                                    Padding="{TemplateBinding Padding}">
-                                                <ContentPresenter VerticalAlignment="Center"/>
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                                <Style.Triggers>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter Property="Background" Value="Transparent"/>
-                                        <Setter Property="Foreground" Value="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=Foreground}"/>
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </DataGrid.CellStyle>
+                            <MenuItem Header="_Settings">
+                                <MenuItem Header="Configure Global _Hotkeys..." Click="MenuHotkeys_Click"/>
+                                <MenuItem Header="Window _Opacity..." Click="MenuOpacity_Click"/>
+                                <Separator Background="{StaticResource BorderBrushDark}"/>
+                                <MenuItem x:Name="MenuAlwaysOnTop" Header="Always on Top" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
+                                <MenuItem x:Name="MenuAutoGhost" Header="Click-Through Ghost Shield During Playback" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
+                                <Separator Background="{StaticResource BorderBrushDark}"/>
+                                <MenuItem x:Name="MenuSyncCoords" Header="Sync Press/Release Coordinates" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
+                                <MenuItem x:Name="MenuSmartDelete" Header="Smart Delete (Paired Press + Release)" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
+                                <MenuItem x:Name="MenuHideReleases" Header="Hide Release Events" IsCheckable="True" Click="MenuHideReleases_Click"/>
+                                <Separator Background="{StaticResource BorderBrushDark}"/>
+                                <MenuItem x:Name="MenuIgnoreOwnClicks" Header="Ignore Clicks on Macrout Windows" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
+                                <MenuItem x:Name="MenuCornerFailSafe" Header="Top-Left Corner Emergency Fail-Safe" IsCheckable="True" Click="MenuSettingsToggle_Click"/>
+                            </MenuItem>
+                        </Menu>
 
-                        <DataGrid.Columns>
-                            <!-- 0. Line # -->
-                            <DataGridTextColumn Header="#"
-                                                Binding="{Binding LineDisplay, Mode=OneWay}"
-                                                IsReadOnly="True"
-                                                Width="62">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontFamily" Value="Consolas"/>
-                                        <Setter Property="Foreground" Value="#94A3B8"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsStartRow}" Value="True">
-                                                <Setter Property="Foreground" Value="#FBBF24"/>
-                                                <Setter Property="FontWeight" Value="Bold"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-
-                            <!-- 1. Type Badge -->
-                            <DataGridTemplateColumn Header="TYPE" Width="92" IsReadOnly="True">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate DataType="{x:Type vm:EventRowViewModel}">
-                                        <Border x:Name="Pill"
-                                                CornerRadius="4"
-                                                Padding="7,2"
-                                                HorizontalAlignment="Left"
-                                                Background="#263346">
-                                            <TextBlock x:Name="PillText"
-                                                       Text="{Binding TypeBadge, Mode=OneWay}"
-                                                       FontSize="10.5"
-                                                       FontWeight="Bold"
-                                                       FontFamily="Consolas"
-                                                       Foreground="#E2E8F0"/>
-                                        </Border>
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding IsMouse}" Value="True">
-                                                <Setter TargetName="Pill" Property="Background" Value="#172E47"/>
-                                                <Setter TargetName="PillText" Property="Foreground" Value="#38BDF8"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsKey}" Value="True">
-                                                <Setter TargetName="Pill" Property="Background" Value="#2A1F47"/>
-                                                <Setter TargetName="PillText" Property="Foreground" Value="#C084FC"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsWait}" Value="True">
-                                                <Setter TargetName="Pill" Property="Background" Value="#3B2A14"/>
-                                                <Setter TargetName="PillText" Property="Foreground" Value="#FBBF24"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsFlag}" Value="True">
-                                                <Setter TargetName="Pill" Property="Background" Value="#0E3F30"/>
-                                                <Setter TargetName="PillText" Property="Foreground" Value="#34D399"/>
-                                            </DataTrigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-
-                            <!-- 2. Action -->
-                            <DataGridTextColumn Header="ACTION"
-                                                Binding="{Binding ActionDisplay, Mode=OneWay}"
-                                                IsReadOnly="True"
-                                                Width="95"/>
-
-                            <!-- 3. Button / Key / Flag Label -->
-                            <DataGridTextColumn Header="BUTTON / KEY / SECTION LABEL"
-                                                Binding="{Binding TargetText, UpdateSourceTrigger=LostFocus}"
-                                                Width="*"
-                                                MinWidth="190">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontFamily" Value="Consolas"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsFlag}" Value="True">
-                                                <Setter Property="FontFamily" Value="Segoe UI"/>
-                                                <Setter Property="Foreground" Value="#34D399"/>
-                                                <Setter Property="FontWeight" Value="Bold"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-
-                            <!-- 4. X -->
-                            <DataGridTextColumn Header="X"
-                                                Binding="{Binding XText, UpdateSourceTrigger=LostFocus}"
-                                                Width="82">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontFamily" Value="Consolas"/>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-
-                            <!-- 5. Y -->
-                            <DataGridTextColumn Header="Y"
-                                                Binding="{Binding YText, UpdateSourceTrigger=LostFocus}"
-                                                Width="82">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontFamily" Value="Consolas"/>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-
-                            <!-- 6. Delay -->
-                            <DataGridTextColumn Header="DELAY (s)"
-                                                Binding="{Binding DelayText, UpdateSourceTrigger=LostFocus}"
-                                                Width="100">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontFamily" Value="Consolas"/>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-
-                            <!-- 7. Pos Jitter -->
-                            <DataGridTextColumn Header="POS JITTER (px)"
-                                                Binding="{Binding VarianceText, UpdateSourceTrigger=LostFocus}"
-                                                Width="118">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontFamily" Value="Consolas"/>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-
-                            <!-- 8. Delay Variance -->
-                            <DataGridTextColumn Header="TIME JITTER (s)"
-                                                Binding="{Binding DelayVarianceText, UpdateSourceTrigger=LostFocus}"
-                                                Width="118">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontFamily" Value="Consolas"/>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-
-                    <!-- Empty Timeline Hint Overlay -->
-                    <StackPanel x:Name="EmptyStatePanel"
+                        <Border Background="#0A0D12"
+                                BorderBrush="{StaticResource BorderBrushDark}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="8,2"
+                                Margin="10,0,0,0"
                                 VerticalAlignment="Center"
-                                HorizontalAlignment="Center"
                                 IsHitTestVisible="False">
-                        <TextBlock Text="Timeline is empty"
-                                   FontSize="16"
-                                   FontWeight="SemiBold"
-                                   Foreground="#64748B"
-                                   HorizontalAlignment="Center"
-                                   Margin="0,0,0,6"/>
-                        <TextBlock x:Name="EmptyStateSubText"
-                                   Text="Press Record (Ctrl+Alt+R), load a .json macro, or right-click to insert Flags &amp; Waits."
-                                   FontSize="12.5"
-                                   Foreground="#475569"
-                                   HorizontalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="DirtyIndicatorDot"
+                                         Width="6" Height="6"
+                                         Fill="#F59E0B"
+                                         Visibility="Collapsed"
+                                         VerticalAlignment="Center"
+                                         Margin="0,0,6,0"/>
+                                <TextBlock x:Name="HeaderFileText"
+                                           Text="Untitled.json"
+                                           FontFamily="Consolas"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Center: Workspace Mode Switcher (Timeline | Blueprint) -->
+                    <Border Grid.Column="1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Background="#0A0D12"
+                            BorderBrush="{StaticResource BorderBrushDark}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="2"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="TabModeTimeline"
+                                         GroupName="WorkspaceModeGroup"
+                                         Style="{StaticResource SegmentedTabRadioStyle}"
+                                         IsChecked="True"
+                                         Checked="WorkspaceModeTab_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconTimeline}" Stroke="#38BDF8" StrokeThickness="1.7" Stretch="Uniform" Width="12" Height="12" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Timeline"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="TabModeBlueprint"
+                                         GroupName="WorkspaceModeGroup"
+                                         Style="{StaticResource SegmentedTabRadioStyle}"
+                                         Checked="WorkspaceModeTab_Checked">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconBlueprint}" Stroke="#34D399" StrokeThickness="1.7" Stretch="Uniform" Width="12" Height="12" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Blueprint"/>
+                                </StackPanel>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Right: Quick Workspace Toggles + Window Caption Buttons -->
+                    <StackPanel Grid.Column="2"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
+                        <ToggleButton x:Name="BtnToggleLibrary"
+                                      Style="{StaticResource NleToggleButtonStyle}"
+                                      IsChecked="True"
+                                      Margin="0,0,3,0"
+                                      ToolTip="Toggle Left Macro Library Drawer"
+                                      Click="BtnToggleLibrary_Click">
+                            <Path Data="{StaticResource IconSidebarLeft}" Stroke="#CBD5E1" StrokeThickness="1.6" Stretch="Uniform" Width="13" Height="13"/>
+                        </ToggleButton>
+
+                        <ToggleButton x:Name="BtnToggleReticles"
+                                      Style="{StaticResource NleToggleButtonStyle}"
+                                      Margin="0,0,3,0"
+                                      ToolTip="Toggle On-Screen Target Reticle &amp; Sensor ROI Overlay"
+                                      Click="BtnToggleReticles_Click">
+                            <Path Data="{StaticResource IconReticle}" Stroke="#38BDF8" StrokeThickness="1.6" Stretch="Uniform" Width="13" Height="13"/>
+                        </ToggleButton>
+
+                        <ToggleButton x:Name="BtnUnlockOverlays"
+                                      Style="{StaticResource NleToggleButtonStyle}"
+                                      Margin="0,0,3,0"
+                                      ToolTip="Unlock On-Screen Click Spots &amp; Sensor Boxes to Drag / Resize Live"
+                                      Click="BtnUnlockOverlays_Click">
+                            <Path Data="{StaticResource IconUnlock}" Stroke="#FBBF24" StrokeThickness="1.6" Stretch="Uniform" Width="13" Height="13"/>
+                        </ToggleButton>
+
+                        <Button Style="{StaticResource NleIconButtonStyle}"
+                                Margin="0,0,3,0"
+                                ToolTip="Collapse to Non-Activating Floating Mini-HUD"
+                                Click="BtnCollapseMiniHud_Click">
+                            <Path Data="{StaticResource IconMiniHud}" Stroke="#CBD5E1" StrokeThickness="1.6" Stretch="Uniform" Width="13" Height="13"/>
+                        </Button>
+
+                        <ToggleButton x:Name="BtnTogglePin"
+                                      Style="{StaticResource NleToggleButtonStyle}"
+                                      Margin="0,0,3,0"
+                                      ToolTip="Pin Window Always on Top"
+                                      Click="BtnTogglePin_Click">
+                            <Path Data="{StaticResource IconPin}" Fill="#CBD5E1" Stretch="Uniform" Width="12" Height="12"/>
+                        </ToggleButton>
+
+                        <ToggleButton x:Name="BtnToggleInspector"
+                                      Style="{StaticResource NleToggleButtonStyle}"
+                                      IsChecked="True"
+                                      Margin="0,0,8,0"
+                                      ToolTip="Toggle Right Inspector &amp; Sensor Suite Drawer"
+                                      Click="BtnToggleInspector_Click">
+                            <Path Data="{StaticResource IconSidebarRight}" Stroke="#CBD5E1" StrokeThickness="1.6" Stretch="Uniform" Width="13" Height="13"/>
+                        </ToggleButton>
+
+                        <Button Style="{StaticResource WindowCaptionButtonStyle}" ToolTip="Minimize" Click="BtnMinimize_Click">
+                            <Path Data="{StaticResource IconMinimize}" Stroke="#94A3B8" StrokeThickness="1.5" Stretch="Uniform" Width="11" Height="11"/>
+                        </Button>
+                        <Button Style="{StaticResource WindowCaptionButtonStyle}" ToolTip="Maximize / Restore" Click="BtnMaximize_Click">
+                            <Path Data="{StaticResource IconMaximize}" Stroke="#94A3B8" StrokeThickness="1.4" Stretch="Uniform" Width="10" Height="10"/>
+                        </Button>
+                        <Button Style="{StaticResource WindowCloseButtonStyle}" ToolTip="Close" Click="MenuExit_Click">
+                            <Path Data="{StaticResource IconClose}" Stroke="#CBD5E1" StrokeThickness="1.5" Stretch="Uniform" Width="10.5" Height="10.5"/>
+                        </Button>
                     </StackPanel>
                 </Grid>
             </Border>
-        </Grid>
 
-        <!-- 4. Bottom Transport & Editor Controls -->
-        <Border Grid.Row="3"
-                Background="{StaticResource BgPanelBrush}"
-                BorderBrush="{StaticResource BorderBrushDark}"
-                BorderThickness="0,1,0,1"
-                Padding="12,9">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+            <!-- ================================================================= -->
+            <!-- 2. Live Telemetry & Undo/Redo Strip                               -->
+            <!-- ================================================================= -->
+            <Border Grid.Row="1"
+                    Background="{StaticResource BgSurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrushDark}"
+                    BorderThickness="0,0,0,1"
+                    Padding="12,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-                <!-- Left Transport & Edit Buttons -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal">
-                    <Button x:Name="BtnRecord"
-                            Content="● Record"
-                            Style="{StaticResource RecordButtonStyle}"
-                            Width="118"
-                            Margin="0,0,8,0"
-                            Click="BtnRecord_Click"/>
+                    <!-- State Pill -->
+                    <Border x:Name="StateBadgeBorder"
+                            Grid.Column="0"
+                            Background="#1E293B"
+                            BorderBrush="#334155"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="9,2.5"
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center">
+                        <TextBlock x:Name="StateBadgeText"
+                                   Text="READY"
+                                   FontSize="11"
+                                   FontWeight="Bold"
+                                   FontFamily="Consolas"
+                                   Foreground="#94A3B8"/>
+                    </Border>
 
-                    <Button x:Name="BtnPlay"
-                            Content="▶ Play"
-                            Style="{StaticResource PlayButtonStyle}"
-                            Width="108"
-                            Margin="0,0,14,0"
-                            Click="BtnPlay_Click"/>
+                    <!-- Undo / Redo Quick Buttons -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                        <Button x:Name="BtnUndo"
+                                Style="{StaticResource NleIconButtonStyle}"
+                                IsEnabled="False"
+                                ToolTip="Undo (Ctrl+Z)"
+                                Click="BtnUndo_Click">
+                            <Path Data="{StaticResource IconUndo}" Stroke="#CBD5E1" StrokeThickness="1.7" Stretch="Uniform" Width="13" Height="13"/>
+                        </Button>
+                        <Button x:Name="BtnRedo"
+                                Style="{StaticResource NleIconButtonStyle}"
+                                IsEnabled="False"
+                                ToolTip="Redo (Ctrl+Y)"
+                                Click="BtnRedo_Click">
+                            <Path Data="{StaticResource IconRedo}" Stroke="#CBD5E1" StrokeThickness="1.7" Stretch="Uniform" Width="13" Height="13"/>
+                        </Button>
+                    </StackPanel>
 
-                    <Button x:Name="BtnSetStart"
-                            Content="Set Start ▶"
-                            Style="{StaticResource NleButtonStyle}"
-                            Margin="0,0,8,0"
-                            ToolTip="Start playback from the currently selected row on the first loop"
-                            Click="BtnSetStartRow_Click"/>
+                    <!-- Live Cursor Readout -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+                        <TextBlock Text="CURSOR " Foreground="{StaticResource TextMutedBrush}" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="CursorPosText"
+                                   Text="(0, 0)"
+                                   FontFamily="Consolas"
+                                   FontSize="12.5"
+                                   FontWeight="Bold"
+                                   Foreground="#38BDF8"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
 
-                    <Button x:Name="BtnAddFlag"
-                            Content="+ Flag"
-                            Style="{StaticResource NleButtonStyle}"
-                            Margin="0,0,8,0"
-                            ToolTip="Insert a non-executable section divider flag (Ctrl+G)"
-                            Click="MenuInsertFlag_Click"/>
+                    <!-- Start Row Pill -->
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="START " Foreground="{StaticResource TextMutedBrush}" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="StartLineText"
+                                   Text="Line 1"
+                                   FontFamily="Consolas"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="#FBBF24"
+                                   Cursor="Hand"
+                                   ToolTip="Click to reset start line to Line 1"
+                                   MouseLeftButtonUp="StartLineText_MouseLeftButtonUp"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
 
-                    <Button x:Name="BtnAddWait"
-                            Content="+ Wait 1s"
-                            Style="{StaticResource NleButtonStyle}"
-                            Margin="0,0,14,0"
-                            ToolTip="Insert a 1.0 second pause event (Ctrl+W)"
-                            Click="MenuInsertWait_Click"/>
-
-                    <Button x:Name="BtnDelete"
-                            Content="Delete"
-                            Style="{StaticResource NleButtonStyle}"
-                            Margin="0,0,8,0"
-                            Click="MenuDelete_Click"/>
-
-                    <Button x:Name="BtnClear"
-                            Content="Clear"
-                            Style="{StaticResource NleButtonStyle}"
-                            Click="MenuClear_Click"/>
-                </StackPanel>
-
-                <!-- Right Options & Loops -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox x:Name="ChkCaptureKeys"
-                              Content="Capture Keys"
-                              IsChecked="True"
-                              Margin="0,0,18,0"
-                              Click="ChkCaptureKeys_Click"/>
-
-                    <TextBlock Text="Loops (0 = ∞):"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               FontSize="12.5"
+                    <!-- Live Countdown / Active Progress -->
+                    <TextBlock x:Name="CountdownText"
+                               Grid.Column="4"
+                               Text=""
+                               HorizontalAlignment="Center"
                                VerticalAlignment="Center"
-                               Margin="0,0,8,0"/>
+                               FontFamily="Consolas"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="#34D399"/>
 
-                    <Button Content="−"
-                            Style="{StaticResource NleButtonStyle}"
-                            Padding="8,4"
-                            Click="BtnLoopsMinus_Click"/>
-                    <TextBox x:Name="LoopsBox"
-                             Text="1"
-                             Width="56"
-                             Margin="4,0"
-                             FontFamily="Consolas"
-                             FontSize="13"
-                             TextAlignment="Center"
-                             TextChanged="LoopsBox_TextChanged"/>
-                    <Button Content="+"
-                            Style="{StaticResource NleButtonStyle}"
-                            Padding="8,4"
-                            Click="BtnLoopsPlus_Click"/>
-                </StackPanel>
-            </Grid>
-        </Border>
+                    <!-- Loop Time -->
+                    <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
+                        <TextBlock Text="LOOP " Foreground="{StaticResource TextMutedBrush}" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="LoopTimeText"
+                                   Text="0.00s"
+                                   FontFamily="Consolas"
+                                   FontSize="12.5"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
 
-        <!-- 5. Status Bar -->
-        <Border Grid.Row="4" Background="#0A0E13" Padding="12,5">
-            <Grid>
+                    <!-- Total Estimate -->
+                    <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="TOTAL EST " Foreground="{StaticResource TextMutedBrush}" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TotalEstText"
+                                   Text="0.00s"
+                                   FontFamily="Consolas"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Hotkey Summary -->
+                    <Border Grid.Column="7"
+                            Background="#0A0D12"
+                            BorderBrush="{StaticResource BorderBrushDark}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="8,2.5"
+                            Cursor="Hand"
+                            ToolTip="Click to configure global hotkeys"
+                            MouseLeftButtonUp="HotkeySummary_MouseLeftButtonUp">
+                        <TextBlock x:Name="HotkeySummaryText"
+                                   Text="Rec: Ctrl+Alt+R  •  Play: Ctrl+Alt+P"
+                                   FontFamily="Consolas"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- ================================================================= -->
+            <!-- 3. Dockable 3-Pane Workspace (Library | Stage | Inspector)        -->
+            <!-- ================================================================= -->
+            <Grid Grid.Row="2">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="LeftSidebarCol" Width="232" MinWidth="170" MaxWidth="400"/>
+                    <ColumnDefinition x:Name="LeftSplitterCol" Width="4"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition x:Name="RightSplitterCol" Width="4"/>
+                    <ColumnDefinition x:Name="RightInspectorCol" Width="308" MinWidth="240" MaxWidth="460"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock x:Name="StatusText"
-                           Grid.Column="0"
-                           Text="Ready."
-                           FontSize="12"
-                           Foreground="{StaticResource TextSecondaryBrush}"
-                           TextTrimming="CharacterEllipsis"/>
+                <!-- 3A. Left Sidebar: Macro Library & Quick Node Palette -->
+                <Border x:Name="LeftSidebarPane"
+                        Grid.Column="0"
+                        Background="{StaticResource BgPanelBrush}"
+                        BorderBrush="{StaticResource BorderBrushDark}"
+                        BorderThickness="0,0,1,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-                <TextBlock x:Name="EventCountText"
-                           Grid.Column="1"
-                           Text="0 events"
-                           FontFamily="Consolas"
-                           FontSize="11.5"
-                           Foreground="{StaticResource TextMutedBrush}"
-                           Margin="16,0"/>
+                        <!-- Library Header -->
+                        <Grid Grid.Row="0" Margin="10,9,10,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="MACRO LIBRARY"
+                                       FontSize="10.5"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"/>
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource NleIconButtonStyle}"
+                                    Padding="5,3"
+                                    ToolTip="Add Watched Macro Folder..."
+                                    Click="BtnAddLibraryFolder_Click">
+                                <Path Data="{StaticResource IconFolder}" Stroke="#94A3B8" StrokeThickness="1.5" Stretch="Uniform" Width="12" Height="12"/>
+                            </Button>
+                            <Button Grid.Column="2"
+                                    Style="{StaticResource NleIconButtonStyle}"
+                                    Padding="5,3"
+                                    ToolTip="New Blank Macro (Ctrl+N)"
+                                    Click="MenuNew_Click">
+                                <Path Data="{StaticResource IconPlus}" Stroke="#38BDF8" StrokeThickness="1.8" Stretch="Uniform" Width="11" Height="11"/>
+                            </Button>
+                        </Grid>
 
-                <TextBlock x:Name="FilePathText"
-                           Grid.Column="2"
-                           Text="Untitled.json"
-                           FontFamily="Consolas"
-                           FontSize="11.5"
-                           Foreground="{StaticResource TextMutedBrush}"/>
+                        <!-- Search Box -->
+                        <Grid Grid.Row="1" Margin="10,0,10,8">
+                            <TextBox x:Name="LibrarySearchBox"
+                                     Padding="7,4"
+                                     FontSize="11.5"
+                                     ToolTip="Filter recent and library macros"
+                                     TextChanged="LibrarySearchBox_TextChanged"/>
+                            <TextBlock Text="Filter macros..."
+                                       FontSize="11.5"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Margin="9,0,0,0"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=LibrarySearchBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+
+                        <!-- Macro List -->
+                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="8,0,8,8">
+                            <StackPanel x:Name="LibraryListPanel"/>
+                        </ScrollViewer>
+
+                        <!-- Quick Blueprint Palette (visible when Blueprint Mode is active) -->
+                        <Border x:Name="BlueprintQuickPalette"
+                                Grid.Row="3"
+                                Visibility="Collapsed"
+                                Background="{StaticResource BgSurfaceBrush}"
+                                BorderBrush="{StaticResource BorderBrushDark}"
+                                BorderThickness="0,1,0,0"
+                                Padding="10,8">
+                            <StackPanel>
+                                <TextBlock Text="NODE PALETTE"
+                                           FontSize="10"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           Margin="0,0,0,6"/>
+                                <WrapPanel>
+                                    <Button Content="+ Pick OCR" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Click="BtnPalettePickOcr_Click"/>
+                                    <Button Content="+ Pick Image" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Click="BtnPalettePickImage_Click"/>
+                                    <Button Content="+ Find OCR" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="FindOcrText" Click="BtnPaletteSpawnNode_Click"/>
+                                    <Button Content="+ Text Cond" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="TextCondition" Click="BtnPaletteSpawnNode_Click"/>
+                                    <Button Content="+ Num Cmp" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="NumberCompare" Click="BtnPaletteSpawnNode_Click"/>
+                                    <Button Content="+ AND/OR" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="LogicGate" Click="BtnPaletteSpawnNode_Click"/>
+                                    <Button Content="+ Branch" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="Branch" Click="BtnPaletteSpawnNode_Click"/>
+                                    <Button Content="+ Wait Cond" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="WaitUntilSensor" Click="BtnPaletteSpawnNode_Click"/>
+                                    <Button Content="+ Switch" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="SwitchText" Click="BtnPaletteSpawnNode_Click"/>
+                                    <Button Content="+ Click" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="ClickAction" Click="BtnPaletteSpawnNode_Click"/>
+                                    <Button Content="+ Section" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="RunSection" Click="BtnPaletteSpawnNode_Click"/>
+                                    <Button Content="+ Loop" Style="{StaticResource NleButtonStyle}" Padding="7,3" FontSize="11" Margin="0,0,4,4" Tag="LoopCount" Click="BtnPaletteSpawnNode_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <GridSplitter x:Name="LeftSplitter"
+                              Grid.Column="1"
+                              Width="4"
+                              HorizontalAlignment="Stretch"
+                              Style="{StaticResource NleGridSplitterStyle}"/>
+
+                <!-- 3B. Center Stage: Linear NLE Timeline Grid OR Blueprint Visual Graph -->
+                <Grid Grid.Column="2" Background="{StaticResource BgDeepBrush}">
+                    <!-- Linear Timeline Stage -->
+                    <Grid x:Name="TimelineStagePanel" Margin="8,8,8,6">
+                        <Border BorderBrush="{StaticResource BorderBrushDark}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Background="{StaticResource BgPanelBrush}"
+                                ClipToBounds="True">
+                            <Grid>
+                                <DataGrid x:Name="TimelineGrid"
+                                          AutoGenerateColumns="False"
+                                          CanUserAddRows="False"
+                                          CanUserDeleteRows="False"
+                                          CanUserReorderColumns="False"
+                                          CanUserSortColumns="False"
+                                          SelectionMode="Extended"
+                                          SelectionUnit="FullRow"
+                                          HeadersVisibility="Column"
+                                          GridLinesVisibility="Horizontal"
+                                          HorizontalGridLinesBrush="#1A2230"
+                                          Background="Transparent"
+                                          RowBackground="#11161F"
+                                          AlternatingRowBackground="#141A25"
+                                          Foreground="{StaticResource TextPrimaryBrush}"
+                                          BorderThickness="0"
+                                          RowHeight="30"
+                                          FontSize="12"
+                                          AllowDrop="True"
+                                          SelectionChanged="TimelineGrid_SelectionChanged"
+                                          BeginningEdit="TimelineGrid_BeginningEdit"
+                                          CellEditEnding="TimelineGrid_CellEditEnding"
+                                          PreviewMouseLeftButtonDown="TimelineGrid_PreviewMouseLeftButtonDown"
+                                          PreviewMouseMove="TimelineGrid_PreviewMouseMove"
+                                          DragOver="TimelineGrid_DragOver"
+                                          DragLeave="TimelineGrid_DragLeave"
+                                          Drop="TimelineGrid_Drop">
+
+                                    <DataGrid.ContextMenu>
+                                        <ContextMenu Opened="TimelineContextMenu_Opened">
+                                            <MenuItem Header="Cut" InputGestureText="Ctrl+X" Click="MenuCut_Click"/>
+                                            <MenuItem Header="Copy" InputGestureText="Ctrl+C" Click="MenuCopy_Click"/>
+                                            <MenuItem x:Name="CtxPasteItem" Header="Paste" InputGestureText="Ctrl+V" Click="MenuPaste_Click"/>
+                                            <MenuItem Header="Duplicate" InputGestureText="Ctrl+D" Click="MenuDuplicate_Click"/>
+                                            <Separator Background="{StaticResource BorderBrushDark}"/>
+                                            <MenuItem Header="Pick New Screen Coordinate..." Click="BtnInspectorPickCoord_Click"/>
+                                            <MenuItem Header="Set as Playback Start Line ▶" Click="BtnSetStartRow_Click"/>
+                                            <Separator Background="{StaticResource BorderBrushDark}"/>
+                                            <MenuItem Header="Insert Section Flag" InputGestureText="Ctrl+G" Click="MenuInsertFlag_Click"/>
+                                            <MenuItem Header="Insert Wait (1.0s)" InputGestureText="Ctrl+W" Click="MenuInsertWait_Click"/>
+                                            <MenuItem Header="Insert Click at Current Cursor" Click="MenuInsertCursorClick_Click"/>
+                                            <Separator Background="{StaticResource BorderBrushDark}"/>
+                                            <MenuItem Header="Delete" InputGestureText="Del" Foreground="#F87171" Click="MenuDelete_Click"/>
+                                        </ContextMenu>
+                                    </DataGrid.ContextMenu>
+
+                                    <DataGrid.ColumnHeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader">
+                                            <Setter Property="Background" Value="#171F2C"/>
+                                            <Setter Property="Foreground" Value="#8B9BB4"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                            <Setter Property="FontSize" Value="10.5"/>
+                                            <Setter Property="Padding" Value="9,6"/>
+                                            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDark}"/>
+                                            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                        </Style>
+                                    </DataGrid.ColumnHeaderStyle>
+
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow">
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+                                            <Setter Property="BorderThickness" Value="0"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRelease}" Value="True">
+                                                    <Setter Property="Foreground" Value="#7C8EA6"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsFlag}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource FlagRowBgBrush}"/>
+                                                    <Setter Property="Foreground" Value="#34D399"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource SelectedRowBgBrush}"/>
+                                                    <Setter Property="Foreground" Value="White"/>
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsActiveExecution}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource ActiveRowBgBrush}"/>
+                                                    <Setter Property="Foreground" Value="#7DD3FC"/>
+                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+
+                                    <DataGrid.CellStyle>
+                                        <Style TargetType="DataGridCell">
+                                            <Setter Property="BorderThickness" Value="0"/>
+                                            <Setter Property="Padding" Value="8,0"/>
+                                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="DataGridCell">
+                                                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                                            <ContentPresenter VerticalAlignment="Center"/>
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter Property="Background" Value="Transparent"/>
+                                                    <Setter Property="Foreground" Value="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=Foreground}"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.CellStyle>
+
+                                    <DataGrid.Columns>
+                                        <!-- 0. Line # + Pair Bracket -->
+                                        <DataGridTemplateColumn Header="#" Width="64" IsReadOnly="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate DataType="{x:Type vm:EventRowViewModel}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock x:Name="LineTxt"
+                                                                   Text="{Binding LineDisplay, Mode=OneWay}"
+                                                                   FontFamily="Consolas"
+                                                                   Foreground="#8B9BB4"
+                                                                   Width="38"/>
+                                                        <TextBlock Text="{Binding PairRoleGlyph, Mode=OneWay}"
+                                                                   FontFamily="Consolas"
+                                                                   Foreground="#38BDF8"
+                                                                   Opacity="0.65"/>
+                                                    </StackPanel>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsStartRow}" Value="True">
+                                                            <Setter TargetName="LineTxt" Property="Foreground" Value="#FBBF24"/>
+                                                            <Setter TargetName="LineTxt" Property="FontWeight" Value="Bold"/>
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+
+                                        <!-- 1. Type Badge -->
+                                        <DataGridTemplateColumn Header="TYPE" Width="82" IsReadOnly="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate DataType="{x:Type vm:EventRowViewModel}">
+                                                    <Border x:Name="Pill"
+                                                            CornerRadius="4"
+                                                            Padding="6,1.5"
+                                                            HorizontalAlignment="Left"
+                                                            Background="#263346">
+                                                        <TextBlock x:Name="PillText"
+                                                                   Text="{Binding TypeBadge, Mode=OneWay}"
+                                                                   FontSize="10"
+                                                                   FontWeight="Bold"
+                                                                   FontFamily="Consolas"
+                                                                   Foreground="#E2E8F0"/>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsMouse}" Value="True">
+                                                            <Setter TargetName="Pill" Property="Background" Value="#152B44"/>
+                                                            <Setter TargetName="PillText" Property="Foreground" Value="#38BDF8"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsKey}" Value="True">
+                                                            <Setter TargetName="Pill" Property="Background" Value="#281D45"/>
+                                                            <Setter TargetName="PillText" Property="Foreground" Value="#C084FC"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsWait}" Value="True">
+                                                            <Setter TargetName="Pill" Property="Background" Value="#3A2812"/>
+                                                            <Setter TargetName="PillText" Property="Foreground" Value="#FBBF24"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsFlag}" Value="True">
+                                                            <Setter TargetName="Pill" Property="Background" Value="#0C3B2D"/>
+                                                            <Setter TargetName="PillText" Property="Foreground" Value="#34D399"/>
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+
+                                        <!-- 2. Action -->
+                                        <DataGridTextColumn Header="ACTION"
+                                                            Binding="{Binding ActionDisplay, Mode=OneWay}"
+                                                            IsReadOnly="True"
+                                                            Width="78"/>
+
+                                        <!-- 3. Button / Key / Flag Label -->
+                                        <DataGridTextColumn Header="TARGET / SECTION LABEL"
+                                                            Binding="{Binding TargetText, UpdateSourceTrigger=LostFocus}"
+                                                            Width="*"
+                                                            MinWidth="145">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="FontFamily" Value="Consolas"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsFlag}" Value="True">
+                                                            <Setter Property="FontFamily" Value="Segoe UI"/>
+                                                            <Setter Property="Foreground" Value="#34D399"/>
+                                                            <Setter Property="FontWeight" Value="Bold"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+
+                                        <!-- 4. X -->
+                                        <DataGridTextColumn Header="X"
+                                                            Binding="{Binding XText, UpdateSourceTrigger=LostFocus}"
+                                                            Width="68">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="FontFamily" Value="Consolas"/>
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+
+                                        <!-- 5. Y -->
+                                        <DataGridTextColumn Header="Y"
+                                                            Binding="{Binding YText, UpdateSourceTrigger=LostFocus}"
+                                                            Width="68">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="FontFamily" Value="Consolas"/>
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+
+                                        <!-- 6. Delay with Inline Proportional Duration Fill Bar -->
+                                        <DataGridTemplateColumn Header="DELAY (s)" Width="106">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate DataType="{x:Type vm:EventRowViewModel}">
+                                                    <Grid Height="22">
+                                                        <Border HorizontalAlignment="Left"
+                                                                Width="{Binding DelayBarWidth, Mode=OneWay}"
+                                                                Background="#2E0EA5E9"
+                                                                CornerRadius="3"/>
+                                                        <TextBlock Text="{Binding DelayText, Mode=OneWay}"
+                                                                   FontFamily="Consolas"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="4,0,0,0"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                            <DataGridTemplateColumn.CellEditingTemplate>
+                                                <DataTemplate DataType="{x:Type vm:EventRowViewModel}">
+                                                    <TextBox Text="{Binding DelayText, UpdateSourceTrigger=LostFocus}"
+                                                             FontFamily="Consolas"
+                                                             Padding="3,1"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellEditingTemplate>
+                                        </DataGridTemplateColumn>
+
+                                        <!-- 7. Pos Jitter -->
+                                        <DataGridTextColumn Header="POS JITTER"
+                                                            Binding="{Binding VarianceText, UpdateSourceTrigger=LostFocus}"
+                                                            Width="92">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="FontFamily" Value="Consolas"/>
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+
+                                        <!-- 8. Delay Variance -->
+                                        <DataGridTextColumn Header="TIME JITTER"
+                                                            Binding="{Binding DelayVarianceText, UpdateSourceTrigger=LostFocus}"
+                                                            Width="96">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="FontFamily" Value="Consolas"/>
+                                                </Style>
+                                            </DataGridTextColumn.ElementStyle>
+                                        </DataGridTextColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <!-- Empty Timeline Hint Overlay -->
+                                <StackPanel x:Name="EmptyStatePanel"
+                                            VerticalAlignment="Center"
+                                            HorizontalAlignment="Center"
+                                            IsHitTestVisible="False">
+                                    <TextBlock Text="Timeline is empty"
+                                               FontSize="15.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#64748B"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="EmptyStateSubText"
+                                               Text="Press Record (Ctrl+Alt+R), pick a screen click, or switch to Blueprint mode for conditional sensor graphs."
+                                               FontSize="12"
+                                               Foreground="#475569"
+                                               HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Blueprint Visual Node Graph Stage -->
+                    <Border x:Name="BlueprintStagePanel"
+                            Visibility="Collapsed"
+                            Margin="8,8,8,6"
+                            BorderBrush="{StaticResource BorderBrushDark}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            ClipToBounds="True">
+                        <bp:BlueprintCanvasControl x:Name="BlueprintCanvas"/>
+                    </Border>
+                </Grid>
+
+                <GridSplitter x:Name="RightSplitter"
+                              Grid.Column="3"
+                              Width="4"
+                              HorizontalAlignment="Stretch"
+                              Style="{StaticResource NleGridSplitterStyle}"/>
+
+                <!-- 3C. Right Inspector Drawer: Properties | Batch NLE | Sensor Suite -->
+                <Border x:Name="RightInspectorPane"
+                        Grid.Column="4"
+                        Background="{StaticResource BgPanelBrush}"
+                        BorderBrush="{StaticResource BorderBrushDark}"
+                        BorderThickness="1,0,0,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Segmented Inspector Tabs -->
+                        <Border Grid.Row="0"
+                                Background="{StaticResource BgSurfaceBrush}"
+                                BorderBrush="{StaticResource BorderBrushDark}"
+                                BorderThickness="0,0,0,1"
+                                Padding="8,6">
+                            <Border Background="#0A0D12"
+                                    BorderBrush="{StaticResource BorderBrushDark}"
+                                    BorderThickness="1"
+                                    CornerRadius="5"
+                                    Padding="2">
+                                <UniformGrid Columns="3">
+                                    <RadioButton x:Name="TabInspectorProps"
+                                                 Content="Properties"
+                                                 GroupName="InspectorTabsGroup"
+                                                 Style="{StaticResource SegmentedTabRadioStyle}"
+                                                 IsChecked="True"
+                                                 Checked="InspectorTab_Checked"/>
+                                    <RadioButton x:Name="TabInspectorBatch"
+                                                 Content="Batch NLE"
+                                                 GroupName="InspectorTabsGroup"
+                                                 Style="{StaticResource SegmentedTabRadioStyle}"
+                                                 Checked="InspectorTab_Checked"/>
+                                    <RadioButton x:Name="TabInspectorSensors"
+                                                 Content="Sensors"
+                                                 GroupName="InspectorTabsGroup"
+                                                 Style="{StaticResource SegmentedTabRadioStyle}"
+                                                 Checked="InspectorTab_Checked"/>
+                                </UniformGrid>
+                            </Border>
+                        </Border>
+
+                        <!-- Tab 1: Context-Sensitive Properties (Timeline Event OR Blueprint Node) -->
+                        <ScrollViewer x:Name="InspectorPropsPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12">
+                            <StackPanel>
+                                <!-- Timeline Event Properties Card -->
+                                <StackPanel x:Name="TimelineEventInspectorCard">
+                                    <TextBlock x:Name="InspectorSelectionTitle"
+                                               Text="TIMELINE EVENT"
+                                               FontSize="10.5"
+                                               FontWeight="Bold"
+                                               Foreground="#38BDF8"
+                                               Margin="0,0,0,10"/>
+
+                                    <TextBlock x:Name="InspectorNoEventHint"
+                                               Text="Select a row in the timeline to inspect or re-pick its screen coordinates."
+                                               FontSize="12"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,8"/>
+
+                                    <StackPanel x:Name="InspectorEventFieldsPanel" Visibility="Collapsed">
+                                        <TextBlock Text="Button / Key / Flag Label" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="InspTargetBox" FontFamily="Consolas" Margin="0,0,0,10" LostFocus="InspEventField_LostFocus"/>
+
+                                        <StackPanel x:Name="InspCoordsGroup">
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="8"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="X (px)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                    <TextBox x:Name="InspXBox" FontFamily="Consolas" LostFocus="InspEventField_LostFocus"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Y (px)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                    <TextBox x:Name="InspYBox" FontFamily="Consolas" LostFocus="InspEventField_LostFocus"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Button Style="{StaticResource NleButtonStyle}"
+                                                    HorizontalAlignment="Stretch"
+                                                    Margin="0,0,0,12"
+                                                    Click="BtnInspectorPickCoord_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconCrosshair}" Stroke="#38BDF8" StrokeThickness="1.7" Stretch="Uniform" Width="13" Height="13" Margin="0,0,7,0"/>
+                                                    <TextBlock Text="Pick Coordinate on Screen..."/>
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Delay (s)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="InspDelayBox" FontFamily="Consolas" LostFocus="InspEventField_LostFocus"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Time Jitter (±s)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="InspTimeJitterBox" FontFamily="Consolas" LostFocus="InspEventField_LostFocus"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <StackPanel x:Name="InspPosJitterGroup">
+                                            <TextBlock Text="Position Jitter (±px)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="InspPosJitterBox" FontFamily="Consolas" LostFocus="InspEventField_LostFocus"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <!-- Blueprint Node Properties Card -->
+                                <StackPanel x:Name="BlueprintNodeInspectorCard" Visibility="Collapsed">
+                                    <TextBlock Text="BLUEPRINT NODE"
+                                               FontSize="10.5"
+                                               FontWeight="Bold"
+                                               Foreground="#34D399"
+                                               Margin="0,0,0,10"/>
+
+                                    <TextBlock x:Name="InspNoNodeHint"
+                                               Text="Click any node on the Blueprint canvas to configure its parameters, timeline section, or linked sensor."
+                                               FontSize="12"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               TextWrapping="Wrap"/>
+
+                                    <StackPanel x:Name="InspNodeFieldsPanel" Visibility="Collapsed">
+                                        <TextBlock Text="Node Title" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="NodeTitleBox" Margin="0,0,0,10" LostFocus="NodeField_Changed"/>
+
+                                        <StackPanel x:Name="NodeSectionGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Timeline Section to Execute" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="NodeSectionCombo" SelectionChanged="NodeSectionCombo_SelectionChanged"/>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeSensorGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Bound Sensor Source" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="NodeSensorCombo" SelectedValuePath="Id" SelectionChanged="NodeSensorCombo_SelectionChanged"/>
+                                            <Button Content="Edit Sensor ROI / Source →"
+                                                    Style="{StaticResource NleButtonStyle}"
+                                                    Margin="0,6,0,0"
+                                                    Click="BtnJumpToSensorsTab_Click"/>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeTextCondGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Text Match Rule" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="NodeTextOpCombo" Margin="0,0,0,8" SelectionChanged="NodeComboField_Changed">
+                                                <ComboBoxItem Content="Contains" Tag="Contains"/>
+                                                <ComboBoxItem Content="Does Not Contain" Tag="NotContains"/>
+                                                <ComboBoxItem Content="Equals Exact" Tag="Equals"/>
+                                                <ComboBoxItem Content="Starts With" Tag="StartsWith"/>
+                                                <ComboBoxItem Content="Matches Regex" Tag="MatchesRegex"/>
+                                            </ComboBox>
+                                            <TextBlock x:Name="NodeExpectedTextLabel" Text="Expected Text / Regex" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="NodeExpectedTextBox" FontFamily="Consolas" Margin="0,0,0,8" LostFocus="NodeField_Changed"/>
+
+                                            <StackPanel x:Name="NodeSwitchCase2SubGroup" Visibility="Collapsed" Margin="0,0,0,6">
+                                                <TextBlock Text="Case 2 Text / Regex" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="NodeSecondaryTextBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                            </StackPanel>
+
+                                            <StackPanel x:Name="NodeCaptureVarSubGroup">
+                                                <TextBlock Text="Capture Variable (optional)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="NodeCaptureVarBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeNumberCondGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Numeric Comparison" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="NodeNumOpCombo" Margin="0,0,0,8" SelectionChanged="NodeComboField_Changed">
+                                                <ComboBoxItem Content="Greater Than (&gt;)" Tag="NumberGreaterThan"/>
+                                                <ComboBoxItem Content="Greater or Equal (&gt;=)" Tag="NumberGreaterOrEqual"/>
+                                                <ComboBoxItem Content="Less Than (&lt;)" Tag="NumberLessThan"/>
+                                                <ComboBoxItem Content="Less or Equal (&lt;=)" Tag="NumberLessOrEqual"/>
+                                                <ComboBoxItem Content="Equals (==)" Tag="NumberEquals"/>
+                                            </ComboBox>
+                                            <TextBlock Text="Threshold Number" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="NodeThresholdNumBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeLogicGateGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Boolean Gate Mode" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="NodeGateModeCombo" SelectionChanged="NodeComboField_Changed">
+                                                <ComboBoxItem Content="AND (A &amp;&amp; B)" Tag="And"/>
+                                                <ComboBoxItem Content="OR (A || B)" Tag="Or"/>
+                                                <ComboBoxItem Content="NOT (!Input)" Tag="Not"/>
+                                            </ComboBox>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeFallbackBoolGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <CheckBox x:Name="NodeDefaultCondChk"
+                                                      Content="Fallback Condition True (when unwired)"
+                                                      Click="NodeField_Changed"/>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeDurationGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock x:Name="NodeDurationLabel" Text="Duration / Timeout (s)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="NodeDurationBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodePollGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Poll Interval (s)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="NodePollBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeLoopGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Loop Iterations" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="NodeLoopItersBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeClickGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Manual / Fallback Coordinates (overridden when Target pin wired)"
+                                                       FontSize="10.5"
+                                                       Foreground="{StaticResource TextMutedBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,0,0,6"/>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="8"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Manual X" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                    <TextBox x:Name="NodeClickXBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Manual Y" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                    <TextBox x:Name="NodeClickYBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <Button Content="Pick Manual Coordinate on Screen..."
+                                                    Style="{StaticResource NleButtonStyle}"
+                                                    Margin="0,0,0,8"
+                                                    Click="BtnNodePickCoord_Click"/>
+                                            <TextBlock Text="Mouse Button (left / right / middle)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="NodeMouseBtnBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeOffsetGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Coordinate Offset from Found Center (px)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="8"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Offset X" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="NodeOffsetXBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Offset Y" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="NodeOffsetYBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="NodeKeyGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                            <TextBlock Text="Key Code (e.g. space, enter, f, ctrl_l)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="NodeKeyBox" FontFamily="Consolas" LostFocus="NodeField_Changed"/>
+                                        </StackPanel>
+
+                                        <Button x:Name="BtnDeleteBpNode"
+                                                Content="Delete Selected Node"
+                                                Style="{StaticResource RecordButtonStyle}"
+                                                Margin="0,8,0,0"
+                                                Click="BtnDeleteBpNode_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Tab 2: Batch NLE Timing & Humanization Tools -->
+                        <ScrollViewer x:Name="InspectorBatchPanel" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="BATCH TIMING &amp; HUMANIZATION"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="#38BDF8"
+                                           Margin="0,0,0,6"/>
+                                <TextBlock x:Name="BatchTargetScopeText"
+                                           Text="Applies to: All timeline events (select rows to scope)"
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,0,12"/>
+
+                                <!-- Speed / Delay Scaling -->
+                                <Border Background="{StaticResource BgSurfaceBrush}"
+                                        BorderBrush="{StaticResource BorderBrushDark}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="10"
+                                        Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="Scale Delays (Playback Speed)" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,8"/>
+                                        <UniformGrid Columns="4" Margin="0,0,0,8">
+                                            <Button Content="0.5×" ToolTip="2x Faster" Style="{StaticResource NleButtonStyle}" Margin="0,0,4,0" Tag="0.5" Click="BtnQuickScaleDelay_Click"/>
+                                            <Button Content="0.75×" Style="{StaticResource NleButtonStyle}" Margin="0,0,4,0" Tag="0.75" Click="BtnQuickScaleDelay_Click"/>
+                                            <Button Content="1.25×" Style="{StaticResource NleButtonStyle}" Margin="0,0,4,0" Tag="1.25" Click="BtnQuickScaleDelay_Click"/>
+                                            <Button Content="2.0×" ToolTip="Half Speed" Style="{StaticResource NleButtonStyle}" Tag="2.0" Click="BtnQuickScaleDelay_Click"/>
+                                        </UniformGrid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="BatchCustomScaleBox" Text="0.80" FontFamily="Consolas"/>
+                                            <Button Grid.Column="1" Content="Apply Multiplier" Style="{StaticResource NleButtonStyle}" Margin="6,0,0,0" Click="BtnApplyCustomScale_Click"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Clamp Long Pauses -->
+                                <Border Background="{StaticResource BgSurfaceBrush}"
+                                        BorderBrush="{StaticResource BorderBrushDark}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="10"
+                                        Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="Clamp Long Idle Pauses" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+                                        <TextBlock Text="Caps delays exceeding maximum seconds down to threshold:" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="BatchClampSecondsBox" Text="0.50" FontFamily="Consolas"/>
+                                            <Button Grid.Column="1" Content="Clamp Max (s)" Style="{StaticResource NleButtonStyle}" Margin="6,0,0,0" Click="BtnApplyClampDelay_Click"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Bulk Jitter -->
+                                <Border Background="{StaticResource BgSurfaceBrush}"
+                                        BorderBrush="{StaticResource BorderBrushDark}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="10">
+                                    <StackPanel>
+                                        <TextBlock Text="Bulk Humanization Jitter" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,8"/>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Pos Jitter (±px)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="BatchPosJitterBox" Text="3" FontFamily="Consolas"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Time Jitter (±s)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="BatchTimeJitterBox" Text="0.035" FontFamily="Consolas"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <Button Content="Apply Humanization"
+                                                Style="{StaticResource PlayButtonStyle}"
+                                                Click="BtnApplyBatchJitter_Click"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Tab 3: Sensor Suite (OCR Region, Pixel Color, Live File/Log Stream) -->
+                        <ScrollViewer x:Name="InspectorSensorsPanel" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="SENSOR SUITE (OCR • IMAGE • PIXEL • FILE)"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="#34D399"
+                                           Margin="0,0,0,8"/>
+
+                                <UniformGrid Columns="4" Margin="0,0,0,8">
+                                    <Button Content="+ OCR" Style="{StaticResource NleButtonStyle}" Padding="6,5" FontSize="11" Margin="0,0,3,0" Tag="OcrRegion" Click="BtnAddSensor_Click"/>
+                                    <Button Content="+ Image" Style="{StaticResource NleButtonStyle}" Padding="6,5" FontSize="11" Margin="0,0,3,0" Tag="ImageTemplate" Click="BtnAddSensor_Click"/>
+                                    <Button Content="+ Pixel" Style="{StaticResource NleButtonStyle}" Padding="6,5" FontSize="11" Margin="0,0,3,0" Tag="PixelColor" Click="BtnAddSensor_Click"/>
+                                    <Button Content="+ File" Style="{StaticResource NleButtonStyle}" Padding="6,5" FontSize="11" Tag="FileStream" Click="BtnAddSensor_Click"/>
+                                </UniformGrid>
+
+                                <ComboBox x:Name="SensorListCombo"
+                                          Margin="0,0,0,10"
+                                          SelectionChanged="SensorListCombo_SelectionChanged"/>
+
+                                <TextBlock x:Name="NoSensorsHintText"
+                                           Text="Create an OCR, Pixel, or File/Log sensor above to drive conditional Blueprint branches and Wait-Until nodes."
+                                           FontSize="11.5"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           TextWrapping="Wrap"/>
+
+                                <StackPanel x:Name="SensorEditorPanel" Visibility="Collapsed">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="SensorNameBox" LostFocus="SensorField_Changed"/>
+                                        <Button Grid.Column="1"
+                                                Content="Del"
+                                                Style="{StaticResource NleButtonStyle}"
+                                                Foreground="#F87171"
+                                                Margin="6,0,0,0"
+                                                Click="BtnDeleteSensor_Click"/>
+                                    </Grid>
+
+                                    <TextBlock Text="Sensor Type" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="SensorKindCombo" Margin="0,0,0,10" SelectionChanged="SensorKindCombo_SelectionChanged">
+                                        <ComboBoxItem Content="Screen OCR Region (WinRT)" Tag="OcrRegion"/>
+                                        <ComboBoxItem Content="Screen Image Template Match" Tag="ImageTemplate"/>
+                                        <ComboBoxItem Content="Screen Pixel / Color Match" Tag="PixelColor"/>
+                                        <ComboBoxItem Content="Live File / Log Stream Reader" Tag="FileStream"/>
+                                    </ComboBox>
+
+                                    <!-- Screen ROI Subpanel (OCR + Pixel) -->
+                                    <StackPanel x:Name="SensorScreenRegionGroup" Margin="0,0,0,10">
+                                        <TextBlock Text="Screen Region (X, Y, W, H)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <UniformGrid Columns="4" Margin="0,0,0,6">
+                                            <TextBox x:Name="SensorRectXBox" FontFamily="Consolas" Margin="0,0,4,0" ToolTip="X" LostFocus="SensorField_Changed"/>
+                                            <TextBox x:Name="SensorRectYBox" FontFamily="Consolas" Margin="0,0,4,0" ToolTip="Y" LostFocus="SensorField_Changed"/>
+                                            <TextBox x:Name="SensorRectWBox" FontFamily="Consolas" Margin="0,0,4,0" ToolTip="Width" LostFocus="SensorField_Changed"/>
+                                            <TextBox x:Name="SensorRectHBox" FontFamily="Consolas" ToolTip="Height" LostFocus="SensorField_Changed"/>
+                                        </UniformGrid>
+                                        <Button x:Name="BtnSensorPickRegion"
+                                                Style="{StaticResource NleButtonStyle}"
+                                                Click="BtnSensorPickRegion_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconRegionBox}" Stroke="#34D399" StrokeThickness="1.7" Stretch="Uniform" Width="13" Height="13" Margin="0,0,6,0"/>
+                                                <TextBlock x:Name="BtnSensorPickRegionLabel" Text="Drag Screen Region Box..."/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+
+                                    <!-- OCR Preprocess Subpanel -->
+                                    <StackPanel x:Name="SensorOcrGroup" Margin="0,0,0,10">
+                                        <TextBlock Text="OCR Image Preprocessing" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="SensorOcrPreCombo" SelectionChanged="SensorComboField_Changed">
+                                            <ComboBoxItem Content="None (Native Screen)" Tag="None"/>
+                                            <ComboBoxItem Content="High Contrast Stretch" Tag="HighContrast"/>
+                                            <ComboBoxItem Content="Threshold Invert (Light Text on Dark UI)" Tag="ThresholdInvert"/>
+                                        </ComboBox>
+                                    </StackPanel>
+
+                                    <!-- Image Template Match Subpanel -->
+                                    <StackPanel x:Name="SensorImageGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                        <Button Content="Capture Template Image on Screen..."
+                                                Style="{StaticResource PlayButtonStyle}"
+                                                Margin="0,0,0,8"
+                                                Click="BtnCaptureSensorTemplate_Click"/>
+
+                                        <Border x:Name="SensorTemplateThumbBorder"
+                                                Visibility="Collapsed"
+                                                Background="#0A0D12"
+                                                BorderBrush="#253041"
+                                                BorderThickness="1"
+                                                CornerRadius="4"
+                                                Padding="6"
+                                                Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <TextBlock x:Name="SensorTemplateSizeText"
+                                                           Text="Template: 0×0 px"
+                                                           FontFamily="Consolas"
+                                                           FontSize="10.5"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Margin="0,0,0,4"/>
+                                                <Image x:Name="SensorTemplateThumbImage" MaxHeight="72" Stretch="Uniform"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <TextBlock Text="Match Confidence Threshold (0.50 - 0.99)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="SensorConfidenceBox" Text="0.88" FontFamily="Consolas" LostFocus="SensorField_Changed"/>
+                                    </StackPanel>
+
+                                    <!-- Pixel Color Subpanel -->
+                                    <StackPanel x:Name="SensorPixelGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="78"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="SensorColorPreviewBox"
+                                                    Width="24" Height="24"
+                                                    CornerRadius="4"
+                                                    BorderBrush="#475569"
+                                                    BorderThickness="1"
+                                                    Background="#0EA5E9"
+                                                    Margin="0,16,6,0"/>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="Target Hex" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="SensorHexColorBox" FontFamily="Consolas" LostFocus="SensorField_Changed"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="3">
+                                                <TextBlock Text="Tolerance" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="SensorToleranceBox" FontFamily="Consolas" LostFocus="SensorField_Changed"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <Button Content="Sample Pixel &amp; Color on Screen..."
+                                                Style="{StaticResource NleButtonStyle}"
+                                                Click="BtnSensorPickPixelColor_Click"/>
+                                    </StackPanel>
+
+                                    <!-- File / Log Stream Subpanel -->
+                                    <StackPanel x:Name="SensorFileGroup" Visibility="Collapsed" Margin="0,0,0,10">
+                                        <TextBlock Text="Watched File / Log Path" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="SensorFilePathBox" FontFamily="Consolas" FontSize="11" LostFocus="SensorField_Changed"/>
+                                            <Button Grid.Column="1" Content="..." Style="{StaticResource NleButtonStyle}" Margin="4,0,0,0" Click="BtnBrowseSensorFile_Click"/>
+                                        </Grid>
+
+                                        <TextBlock Text="File Read Mode" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="SensorFileModeCombo" Margin="0,0,0,8" SelectionChanged="SensorComboField_Changed">
+                                            <ComboBoxItem Content="Tail Appended Lines (Lock-Free Log Stream)" Tag="TailNewLinesRegex"/>
+                                            <ComboBoxItem Content="Whole File Text / Regex" Tag="WholeTextMatch"/>
+                                            <ComboBoxItem Content="Structured JSON Path Query" Tag="JsonPathQuery"/>
+                                        </ComboBox>
+
+                                        <StackPanel x:Name="SensorJsonPathSubGroup" Visibility="Collapsed">
+                                            <TextBlock Text="JSON Path (e.g. status.state or items[0].count)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="SensorJsonPathBox" FontFamily="Consolas" LostFocus="SensorField_Changed"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- Comparison Rule Subpanel (OCR + File) -->
+                                    <StackPanel x:Name="SensorComparisonGroup" Margin="0,0,0,10">
+                                        <TextBlock Text="Match Operator" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="SensorOperatorCombo" Margin="0,0,0,8" SelectionChanged="SensorComboField_Changed">
+                                            <ComboBoxItem Content="Contains Text" Tag="Contains"/>
+                                            <ComboBoxItem Content="Does Not Contain" Tag="NotContains"/>
+                                            <ComboBoxItem Content="Equals Exact" Tag="Equals"/>
+                                            <ComboBoxItem Content="Matches Regex" Tag="MatchesRegex"/>
+                                            <ComboBoxItem Content="Number &gt; Threshold" Tag="NumberGreaterThan"/>
+                                            <ComboBoxItem Content="Number &lt; Threshold" Tag="NumberLessThan"/>
+                                        </ComboBox>
+
+                                        <TextBlock Text="Expected Text / Regex / Threshold" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="SensorExpectedBox" FontFamily="Consolas" Margin="0,0,0,8" LostFocus="SensorField_Changed"/>
+
+                                        <TextBlock Text="Capture Variable Name (optional)" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="SensorCaptureVarBox" FontFamily="Consolas" LostFocus="SensorField_Changed"/>
+                                    </StackPanel>
+
+                                    <!-- Live Test Sensor Card -->
+                                    <Button x:Name="BtnTestSensorLive"
+                                            Content="▶ Test Sensor Live"
+                                            Style="{StaticResource PlayButtonStyle}"
+                                            Margin="0,2,0,8"
+                                            Click="BtnTestSensorLive_Click"/>
+
+                                    <Border x:Name="SensorTestResultCard"
+                                            Visibility="Collapsed"
+                                            Background="#0C1119"
+                                            BorderBrush="{StaticResource BorderBrushDark}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="9">
+                                        <StackPanel>
+                                            <TextBlock x:Name="SensorTestHeadline"
+                                                       Text="MATCH • 12.4 ms"
+                                                       FontFamily="Consolas"
+                                                       FontSize="11.5"
+                                                       FontWeight="Bold"
+                                                       Foreground="#34D399"
+                                                       Margin="0,0,0,5"/>
+                                            <TextBlock x:Name="SensorTestValueText"
+                                                       Text=""
+                                                       FontFamily="Consolas"
+                                                       FontSize="11"
+                                                       Foreground="#CBD5E1"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,0,0,6"/>
+                                            <Border x:Name="SensorPreviewImgBorder"
+                                                    Visibility="Collapsed"
+                                                    BorderBrush="#253041"
+                                                    BorderThickness="1"
+                                                    CornerRadius="3"
+                                                    MaxHeight="110"
+                                                    ClipToBounds="True">
+                                                <Image x:Name="SensorPreviewImage" Stretch="Uniform"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
             </Grid>
-        </Border>
-    </Grid>
+
+            <!-- ================================================================= -->
+            <!-- 4. Bottom Transport Deck                                          -->
+            <!-- ================================================================= -->
+            <Border Grid.Row="3"
+                    Background="{StaticResource BgPanelBrush}"
+                    BorderBrush="{StaticResource BorderBrushDark}"
+                    BorderThickness="0,1,0,1"
+                    Padding="12,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal">
+                        <Button x:Name="BtnRecord"
+                                Style="{StaticResource RecordButtonStyle}"
+                                Width="114"
+                                Margin="0,0,7,0"
+                                Click="BtnRecord_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path x:Name="BtnRecordIconPath" Data="{StaticResource IconRecord}" Fill="White" Stretch="Uniform" Width="10" Height="10" Margin="0,0,7,0"/>
+                                <TextBlock x:Name="BtnRecordLabel" Text="Record"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="BtnPlay"
+                                Style="{StaticResource PlayButtonStyle}"
+                                Width="106"
+                                Margin="0,0,12,0"
+                                Click="BtnPlay_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path x:Name="BtnPlayIconPath" Data="{StaticResource IconPlay}" Fill="White" Stretch="Uniform" Width="10" Height="10" Margin="0,0,7,0"/>
+                                <TextBlock x:Name="BtnPlayLabel" Text="Play"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="BtnPickClick"
+                                Style="{StaticResource NleButtonStyle}"
+                                Margin="0,0,6,0"
+                                ToolTip="Point-and-click anywhere on screen to insert a precise Click event"
+                                Click="BtnPickNewClick_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconCrosshair}" Stroke="#38BDF8" StrokeThickness="1.7" Stretch="Uniform" Width="12" Height="12" Margin="0,0,5,0"/>
+                                <TextBlock Text="Pick Click"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="BtnAddFlag"
+                                Content="+ Flag"
+                                Style="{StaticResource NleButtonStyle}"
+                                Margin="0,0,6,0"
+                                ToolTip="Insert a section divider flag (Ctrl+G) — also becomes a callable Blueprint section"
+                                Click="MenuInsertFlag_Click"/>
+
+                        <Button x:Name="BtnAddWait"
+                                Content="+ Wait 1s"
+                                Style="{StaticResource NleButtonStyle}"
+                                Margin="0,0,6,0"
+                                ToolTip="Insert a 1.0 second pause event (Ctrl+W)"
+                                Click="MenuInsertWait_Click"/>
+
+                        <Button x:Name="BtnSetStart"
+                                Content="Set Start ▶"
+                                Style="{StaticResource NleButtonStyle}"
+                                Margin="0,0,10,0"
+                                ToolTip="Start linear playback from selected row on Loop 1"
+                                Click="BtnSetStartRow_Click"/>
+
+                        <Button x:Name="BtnDelete"
+                                Content="Delete"
+                                Style="{StaticResource NleButtonStyle}"
+                                Margin="0,0,6,0"
+                                Click="MenuDelete_Click"/>
+
+                        <Button x:Name="BtnClear"
+                                Content="Clear"
+                                Style="{StaticResource NleButtonStyle}"
+                                Click="MenuClear_Click"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <CheckBox x:Name="ChkCaptureKeys"
+                                  Content="Capture Keys"
+                                  IsChecked="True"
+                                  Margin="0,0,14,0"
+                                  Click="ChkCaptureKeys_Click"/>
+
+                        <CheckBox x:Name="ChkGhostOnPlay"
+                                  Content="Click-Through on Play"
+                                  IsChecked="True"
+                                  ToolTip="Makes Macrout click-through during active playback so target apps never have clicks blocked"
+                                  Margin="0,0,16,0"
+                                  Click="ChkGhostOnPlay_Click"/>
+
+                        <TextBlock Text="Loops (0=∞):"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,6,0"/>
+
+                        <Button Content="−" Style="{StaticResource NleButtonStyle}" Padding="8,3" Click="BtnLoopsMinus_Click"/>
+                        <TextBox x:Name="LoopsBox"
+                                 Text="1"
+                                 Width="52"
+                                 Margin="4,0"
+                                 FontFamily="Consolas"
+                                 FontSize="12.5"
+                                 TextAlignment="Center"
+                                 TextChanged="LoopsBox_TextChanged"/>
+                        <Button Content="+" Style="{StaticResource NleButtonStyle}" Padding="8,3" Click="BtnLoopsPlus_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ================================================================= -->
+            <!-- 5. Status Bar                                                     -->
+            <!-- ================================================================= -->
+            <Border Grid.Row="4" Background="#070A0E" Padding="12,4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="StatusText"
+                               Grid.Column="0"
+                               Text="Ready."
+                               FontSize="11.5"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <TextBlock x:Name="WorkspaceModeStatusText"
+                               Grid.Column="1"
+                               Text="MODE: TIMELINE"
+                               FontFamily="Consolas"
+                               FontSize="11"
+                               Foreground="#38BDF8"
+                               Margin="14,0"/>
+
+                    <TextBlock x:Name="EventCountText"
+                               Grid.Column="2"
+                               Text="0 events"
+                               FontFamily="Consolas"
+                               FontSize="11"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               Margin="10,0"/>
+
+                    <TextBlock x:Name="FilePathText"
+                               Grid.Column="3"
+                               Text="Untitled.json"
+                               FontFamily="Consolas"
+                               FontSize="11"
+                               Foreground="{StaticResource TextMutedBrush}"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
 </Window>

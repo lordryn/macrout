@@ -9,23 +9,54 @@ public sealed class EventRowViewModel : INotifyPropertyChanged
 {
     private bool _isActiveExecution;
     private bool _isStartRow;
+    private double _delayBarWidth;
+    private string _pairRoleGlyph = string.Empty;
 
     public EventRowViewModel(
         int engineIndex,
         int lineNumber,
         MacroEvent model,
         Action<EventRowViewModel, int?, int?> onCoordinateEdited,
-        Action onTimingEdited)
+        Action onTimingEdited,
+        Action<string>? onBeforeMutate = null)
     {
         EngineIndex = engineIndex;
         LineNumber = lineNumber;
         Model = model;
         _onCoordinateEdited = onCoordinateEdited;
         _onTimingEdited = onTimingEdited;
+        _onBeforeMutate = onBeforeMutate;
     }
 
     private readonly Action<EventRowViewModel, int?, int?> _onCoordinateEdited;
     private readonly Action _onTimingEdited;
+    private readonly Action<string>? _onBeforeMutate;
+
+    public double DelayBarWidth
+    {
+        get => _delayBarWidth;
+        set
+        {
+            if (Math.Abs(_delayBarWidth - value) > 0.25)
+            {
+                _delayBarWidth = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string PairRoleGlyph
+    {
+        get => _pairRoleGlyph;
+        set
+        {
+            if (_pairRoleGlyph != value)
+            {
+                _pairRoleGlyph = value;
+                OnPropertyChanged();
+            }
+        }
+    }
 
     public int EngineIndex { get; }
 
@@ -103,18 +134,33 @@ public sealed class EventRowViewModel : INotifyPropertyChanged
             switch (Model)
             {
                 case FlagEvent flag:
-                    flag.Text = string.IsNullOrWhiteSpace(value) ? "--- SECTION ---" : value.Trim();
+                    var nextFlag = string.IsNullOrWhiteSpace(value) ? "--- SECTION ---" : value.Trim();
+                    if (flag.Text != nextFlag)
+                    {
+                        _onBeforeMutate?.Invoke("Edit Flag Label");
+                        flag.Text = nextFlag;
+                    }
                     break;
                 case MouseMacroEvent mouse:
                     if (!string.IsNullOrWhiteSpace(value))
                     {
-                        mouse.Button = value.Trim().ToLowerInvariant();
+                        var nextBtn = value.Trim().ToLowerInvariant();
+                        if (mouse.Button != nextBtn)
+                        {
+                            _onBeforeMutate?.Invoke("Edit Mouse Button");
+                            mouse.Button = nextBtn;
+                        }
                     }
                     break;
                 case KeyMacroEvent key:
                     if (!string.IsNullOrWhiteSpace(value))
                     {
-                        key.KeyCode = KeyMacroEvent.NormalizeKeyCode(value);
+                        var nextKey = KeyMacroEvent.NormalizeKeyCode(value);
+                        if (key.KeyCode != nextKey)
+                        {
+                            _onBeforeMutate?.Invoke("Edit Key Code");
+                            key.KeyCode = nextKey;
+                        }
                     }
                     break;
             }
@@ -133,6 +179,7 @@ public sealed class EventRowViewModel : INotifyPropertyChanged
                 var intVal = (int)Math.Round(parsed);
                 if (m.X != intVal)
                 {
+                    _onBeforeMutate?.Invoke("Edit X Coordinate");
                     _onCoordinateEdited(this, intVal, null);
                     OnPropertyChanged();
                 }
@@ -151,6 +198,7 @@ public sealed class EventRowViewModel : INotifyPropertyChanged
                 var intVal = (int)Math.Round(parsed);
                 if (m.Y != intVal)
                 {
+                    _onBeforeMutate?.Invoke("Edit Y Coordinate");
                     _onCoordinateEdited(this, null, intVal);
                     OnPropertyChanged();
                 }
@@ -166,9 +214,14 @@ public sealed class EventRowViewModel : INotifyPropertyChanged
             if (Model is not FlagEvent &&
                 double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
             {
-                Model.DelaySeconds = Math.Max(0.0, parsed);
-                OnPropertyChanged();
-                _onTimingEdited();
+                var clamped = Math.Max(0.0, parsed);
+                if (Math.Abs(Model.DelaySeconds - clamped) > 0.00001)
+                {
+                    _onBeforeMutate?.Invoke("Edit Delay");
+                    Model.DelaySeconds = clamped;
+                    OnPropertyChanged();
+                    _onTimingEdited();
+                }
             }
         }
     }
@@ -181,8 +234,13 @@ public sealed class EventRowViewModel : INotifyPropertyChanged
             if (Model is MouseMacroEvent m &&
                 double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
             {
-                m.VariancePixels = Math.Max(0, (int)Math.Round(parsed));
-                OnPropertyChanged();
+                var clamped = Math.Max(0, (int)Math.Round(parsed));
+                if (m.VariancePixels != clamped)
+                {
+                    _onBeforeMutate?.Invoke("Edit Position Jitter");
+                    m.VariancePixels = clamped;
+                    OnPropertyChanged();
+                }
             }
         }
     }
@@ -195,8 +253,13 @@ public sealed class EventRowViewModel : INotifyPropertyChanged
             if (Model is not FlagEvent &&
                 double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
             {
-                Model.DelayVarianceSeconds = Math.Max(0.0, parsed);
-                OnPropertyChanged();
+                var clamped = Math.Max(0.0, parsed);
+                if (Math.Abs(Model.DelayVarianceSeconds - clamped) > 0.00001)
+                {
+                    _onBeforeMutate?.Invoke("Edit Time Jitter");
+                    Model.DelayVarianceSeconds = clamped;
+                    OnPropertyChanged();
+                }
             }
         }
     }

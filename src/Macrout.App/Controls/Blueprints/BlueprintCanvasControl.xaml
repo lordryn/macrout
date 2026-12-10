@@ -1,0 +1,112 @@
+<UserControl x:Class="Macrout.App.Controls.Blueprints.BlueprintCanvasControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="True"
+             ClipToBounds="True"
+             Background="#080B10"
+             PreviewKeyDown="Control_PreviewKeyDown">
+
+    <UserControl.Resources>
+        <DrawingBrush x:Key="BlueprintGridBrush"
+                      TileMode="Tile"
+                      Viewport="0,0,24,24"
+                      ViewportUnits="Absolute"
+                      Viewbox="0,0,24,24"
+                      ViewboxUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#080B10">
+                        <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="0,0,24,24"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#1B2535">
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="12,12" RadiusX="1.15" RadiusY="1.15"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+    </UserControl.Resources>
+
+    <Grid x:Name="ViewportRoot"
+          Background="{StaticResource BlueprintGridBrush}"
+          MouseWheel="Viewport_MouseWheel"
+          MouseDown="Viewport_MouseDown"
+          MouseMove="Viewport_MouseMove"
+          MouseUp="Viewport_MouseUp">
+
+        <Canvas x:Name="WorldCanvas" IsHitTestVisible="True">
+            <Canvas.RenderTransform>
+                <TransformGroup>
+                    <ScaleTransform x:Name="ZoomTransform" ScaleX="1.0" ScaleY="1.0"/>
+                    <TranslateTransform x:Name="PanTransform" X="0" Y="0"/>
+                </TransformGroup>
+            </Canvas.RenderTransform>
+
+            <Canvas x:Name="WiresLayer" IsHitTestVisible="False"/>
+            <Canvas x:Name="NodesLayer"/>
+            <Canvas x:Name="DragWireLayer" IsHitTestVisible="False"/>
+        </Canvas>
+
+        <!-- Floating Canvas Overlay Toolbar -->
+        <Border HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="12,10,0,0"
+                Background="#EE11161F"
+                BorderBrush="{StaticResource BorderBrushDark}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="8,5">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BtnAddNode"
+                        Content="+ Add Node ▾"
+                        Style="{StaticResource PlayButtonStyle}"
+                        Padding="10,4"
+                        Margin="0,0,6,0"
+                        Click="BtnAddNode_Click"/>
+
+                <Button Content="+ Pick OCR Region"
+                        Style="{StaticResource NleButtonStyle}"
+                        Padding="10,4"
+                        Margin="0,0,6,0"
+                        ToolTip="Drag a bounding box on screen to create an OCR Region Sensor and drop its node onto the graph"
+                        Click="BtnPickNewOcrNode_Click"/>
+
+                <Button Content="+ Pick Image Match"
+                        Style="{StaticResource NleButtonStyle}"
+                        Padding="10,4"
+                        Margin="0,0,6,0"
+                        ToolTip="Drag a box over any icon, button, or label on screen to capture an Image Template Sensor and output its coordinates"
+                        Click="BtnPickNewImageNode_Click"/>
+
+                <Button Content="Build from Timeline"
+                        Style="{StaticResource NleButtonStyle}"
+                        Padding="10,4"
+                        Margin="0,0,6,0"
+                        ToolTip="Create or refresh Run Section nodes from your linear Timeline sections"
+                        Click="BtnBuildFromTimeline_Click"/>
+
+                <Button Content="Reset View"
+                        Style="{StaticResource NleButtonStyle}"
+                        Padding="9,4"
+                        Margin="0,0,10,0"
+                        Click="BtnResetView_Click"/>
+
+                <TextBlock x:Name="ZoomReadoutText"
+                           Text="100%"
+                           FontFamily="Consolas"
+                           FontSize="11.5"
+                           Foreground="#94A3B8"
+                           VerticalAlignment="Center"
+                           Margin="0,0,10,0"/>
+
+                <TextBlock Text="Drag any pin onto empty space to quick-spawn • Right-drag to pan • Alt+Click pin to unwire"
+                           FontSize="11"
+                           Foreground="#64748B"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Interop;
+using Macrout.Core.Interop;
 
 namespace Macrout.App.Dialogs;
 
@@ -14,6 +16,11 @@ public partial class TransparencyDialog : Window
         OpacitySlider.Value = Math.Clamp(currentPercent, 20, 100);
         OpacityLabel.Text = $"Window Opacity: {(int)OpacitySlider.Value}%";
         _initialized = true;
+
+        SourceInitialized += (_, _) =>
+        {
+            Win32WindowInterop.ApplyDarkChromeAndRoundedCorners(new WindowInteropHelper(this).Handle);
+        };
     }
 
     public int SelectedPercent => (int)Math.Round(OpacitySlider.Value);
