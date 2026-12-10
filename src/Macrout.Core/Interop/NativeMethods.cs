@@ -56,6 +56,17 @@ internal static class NativeMethods
     internal const int SM_CXVIRTUALSCREEN = 78;
     internal const int SM_CYVIRTUALSCREEN = 79;
 
+    internal const uint GW_HWNDNEXT = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
     internal const int GWL_EXSTYLE = -20;
     internal const nint WS_EX_TRANSPARENT = 0x00000020;
     internal const nint WS_EX_TOOLWINDOW = 0x00000080;
@@ -200,7 +211,22 @@ internal static class NativeMethods
     internal static extern int GetSystemMetrics(int nIndex);
 
     [DllImport("user32.dll")]
-    internal static extern IntPtr WindowFromPoint(POINT Point);
+    internal static extern IntPtr GetTopWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
     [DllImport("user32.dll")]
     internal static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);

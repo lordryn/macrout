@@ -186,8 +186,12 @@ public sealed class CoreSensorEvaluator : ISensorEvaluator
         Stopwatch sw,
         CancellationToken token)
     {
-        var expandedPath = Environment.ExpandEnvironmentVariables((sensor.FilePath ?? string.Empty).Trim());
-        if (string.IsNullOrWhiteSpace(expandedPath) || !File.Exists(expandedPath))
+        if (!SensorDefinition.TryResolveSafeLocalFilePath(sensor.FilePath, out var expandedPath, out var pathError))
+        {
+            return new SensorSample(false, false, string.Empty, null, null, sw.Elapsed.TotalMilliseconds, null, pathError ?? "Blocked unsafe file path.");
+        }
+
+        if (!File.Exists(expandedPath))
         {
             return new SensorSample(false, false, string.Empty, null, null, sw.Elapsed.TotalMilliseconds, null, $"File not found: '{expandedPath}'.");
         }

@@ -18,6 +18,8 @@ public sealed class Win32GlobalHookService : IDisposable
 {
     private readonly uint _currentPid = (uint)Environment.ProcessId;
     private readonly object _stateLock = new();
+    private readonly object _windowRegistryLock = new();
+    private readonly HashSet<IntPtr> _registeredProcessWindows = [];
     private readonly HashSet<ushort> _physicallyDownKeys = [];
     private readonly HashSet<ushort> _suppressedHotkeyReleaseKeys = [];
 
@@ -323,16 +325,70 @@ public sealed class Win32GlobalHookService : IDisposable
         return true;
     }
 
+    public void RegisterProcessWindow(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        lock (_windowRegistryLock)
+        {
+            _registeredProcessWindows.Add(hwnd);
+        }
+    }
+
+    public void UnregisterProcessWindow(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        lock (_windowRegistryLock)
+        {
+            _registeredProcessWindows.Remove(hwnd);
+        }
+    }
+
+    public bool IsScreenPointInCurrentProcessWindow(int x, int y) =>
+        IsPointInCurrentProcessWindow(new POINT { X = x, Y = y });
+
+    /// <summary>
+    /// Non-blocking Z-order hit test using kernel-backed window metadata (GetTopWindow / GetWindow /
+    /// IsWindowVisible / GetWindowRect / GetWindowThreadProcessId). NEVER calls WindowFromPoint, which
+    /// sends synchronous WM_NCHITTEST messages that can freeze the global WH_MOUSE_LL hook if a UI thread is busy.
+    /// </summary>
     private bool IsPointInCurrentProcessWindow(POINT pt)
     {
-        var hwnd = WindowFromPoint(pt);
-        if (hwnd == IntPtr.Zero)
+        // Fast check against explicitly registered current-process HWNDs if no foreign window occludes them,
+        // resolved accurately in front-to-back desktop Z-order without sending any window messages.
+        var hwnd = GetTopWindow(IntPtr.Zero);
+        var scanned = 0;
+
+        while (hwnd != IntPtr.Zero && scanned < 512)
         {
-            return false;
+            scanned++;
+
+            if (IsWindowVisible(hwnd) && !IsIconic(hwnd))
+            {
+                var exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+                if ((exStyle & WS_EX_TRANSPARENT) == 0 &&
+                    GetWindowRect(hwnd, out var rect) &&
+                    rect.Right > rect.Left &&
+                    rect.Bottom > rect.Top &&
+                    pt.X >= rect.Left && pt.X < rect.Right &&
+                    pt.Y >= rect.Top && pt.Y < rect.Bottom)
+                {
+                    lock (_windowRegistryLock)
+                    {
+                        if (_registeredProcessWindows.Contains(hwnd))
+                        {
+                            return true;
+                        }
+                    }
+
+                    GetWindowThreadProcessId(hwnd, out var pid);
+                    return pid == _currentPid;
+                }
+            }
+
+            hwnd = GetWindow(hwnd, GW_HWNDNEXT);
         }
 
-        GetWindowThreadProcessId(hwnd, out var pid);
-        return pid == _currentPid;
+        return false;
     }
 
     public void Dispose()

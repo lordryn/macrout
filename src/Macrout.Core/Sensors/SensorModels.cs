@@ -149,6 +149,102 @@ public sealed class SensorDefinition
         CaptureVariableName = CaptureVariableName
     };
 
+    public static bool TryResolveSafeLocalFilePath(
+        string? rawPath,
+        out string resolvedLocalPath,
+        out string? rejectionReason)
+    {
+        resolvedLocalPath = string.Empty;
+        var expanded = Environment.ExpandEnvironmentVariables((rawPath ?? string.Empty).Trim());
+        if (string.IsNullOrWhiteSpace(expanded))
+        {
+            rejectionReason = "File path is empty.";
+            return false;
+        }
+
+        // Reject UNC, SMB, WebDAV, Win32/NT device namespaces, and URI schemes before any filesystem syscall
+        if (expanded.StartsWith(@"\\", StringComparison.Ordinal) ||
+            expanded.StartsWith("//", StringComparison.Ordinal) ||
+            expanded.StartsWith(@"/\", StringComparison.Ordinal) ||
+            expanded.StartsWith(@"\/", StringComparison.Ordinal) ||
+            expanded.StartsWith(@"\??\", StringComparison.Ordinal) ||
+            expanded.Contains("://", StringComparison.Ordinal) ||
+            expanded.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            rejectionReason = "Blocked unsafe UNC, network, or device path in FileStream sensor.";
+            return false;
+        }
+
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(expanded);
+        }
+        catch (Exception ex)
+        {
+            rejectionReason = $"Invalid file path: {ex.Message}";
+            return false;
+        }
+
+        if (fullPath.StartsWith(@"\\", StringComparison.Ordinal) ||
+            fullPath.StartsWith("//", StringComparison.Ordinal) ||
+            fullPath.Length < 3 ||
+            !char.IsAsciiLetter(fullPath[0]) ||
+            fullPath[1] != ':' ||
+            (fullPath[2] != '\\' && fullPath[2] != '/'))
+        {
+            rejectionReason = "Blocked non-local or device file path in FileStream sensor.";
+            return false;
+        }
+
+        var fileNameNoExt = Path.GetFileNameWithoutExtension(fullPath);
+        if (IsReservedDosDeviceName(fileNameNoExt))
+        {
+            rejectionReason = $"Blocked reserved device name '{fileNameNoExt}' in FileStream sensor.";
+            return false;
+        }
+
+        try
+        {
+            var drive = new DriveInfo(fullPath[..2]);
+            if (drive.DriveType == DriveType.Network)
+            {
+                rejectionReason = $"Blocked network-mapped drive '{fullPath[..2]}' in FileStream sensor.";
+                return false;
+            }
+        }
+        catch
+        {
+            // Ignore DriveInfo probe errors on synthetic drive letters
+        }
+
+        resolvedLocalPath = fullPath;
+        rejectionReason = null;
+        return true;
+    }
+
+    private static bool IsReservedDosDeviceName(string? stem)
+    {
+        if (string.IsNullOrWhiteSpace(stem)) return false;
+        if (stem.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("NUL", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (stem.Length == 4 &&
+            (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+             stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+            stem[3] is >= '1' and <= '9')
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     public static bool TryParseHexColor(string? hex, out (byte R, byte G, byte B) rgb)
     {
         rgb = (0, 0, 0);
@@ -200,13 +296,17 @@ public sealed class SensorRuntimeContext
             return;
         }
 
-        var expanded = Environment.ExpandEnvironmentVariables(sensor.FilePath ?? string.Empty);
-        if (File.Exists(expanded))
+        if (!SensorDefinition.TryResolveSafeLocalFilePath(sensor.FilePath, out var safeLocalPath, out _))
+        {
+            return;
+        }
+
+        if (File.Exists(safeLocalPath))
         {
             try
             {
-                var key = BuildTailKey(sensor.Id, expanded);
-                _fileTailOffsets[key] = new FileInfo(expanded).Length;
+                var key = BuildTailKey(sensor.Id, safeLocalPath);
+                _fileTailOffsets[key] = new FileInfo(safeLocalPath).Length;
             }
             catch
             {

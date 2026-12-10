@@ -261,6 +261,24 @@ public static class MacroSerializer
         _ = Enum.TryParse<FileSensorReadMode>(ReadString(obj, "fileMode"), ignoreCase: true, out var fMode);
         _ = Enum.TryParse<SensorComparisonOperator>(ReadString(obj, "operator"), ignoreCase: true, out var op);
 
+        var templateW = ReadInt(obj, "templateW", 0);
+        var templateH = ReadInt(obj, "templateH", 0);
+        var templateBgra = ReadString(obj, "templateBgra") ?? string.Empty;
+
+        if (!string.IsNullOrWhiteSpace(templateBgra) || templateW != 0 || templateH != 0)
+        {
+            var maxAllowed = ImageTemplateMatcher.ValidateTemplateDimensions(templateW, templateH, out var expectedBytes);
+            if (expectedBytes > maxAllowed)
+            {
+                throw new InvalidDataException($"Sensor template size {expectedBytes} bytes exceeds maximum {ImageTemplateMatcher.MaxDecompressedTemplateBytes} bytes.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(templateBgra))
+            {
+                _ = ImageTemplateMatcher.DecodeTemplateBase64(templateW, templateH, templateBgra);
+            }
+        }
+
         return new SensorDefinition
         {
             Id = id,
@@ -274,9 +292,9 @@ public static class MacroSerializer
             OcrPreprocess = pre,
             TargetHexColor = ReadString(obj, "targetHexColor") ?? "#0EA5E9",
             ColorTolerance = ReadInt(obj, "colorTolerance", 28),
-            TemplateWidth = ReadInt(obj, "templateW", 0),
-            TemplateHeight = ReadInt(obj, "templateH", 0),
-            TemplateBgraBase64 = ReadString(obj, "templateBgra") ?? string.Empty,
+            TemplateWidth = templateW,
+            TemplateHeight = templateH,
+            TemplateBgraBase64 = templateBgra,
             MatchConfidenceThreshold = ReadDouble(obj, "matchConfidence", 0.88),
             FilePath = ReadString(obj, "filePath") ?? string.Empty,
             FileMode = fMode,

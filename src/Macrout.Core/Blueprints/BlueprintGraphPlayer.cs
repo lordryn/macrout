@@ -38,9 +38,16 @@ public sealed class BlueprintGraphPlayer
         _sensors = sensors ?? throw new ArgumentNullException(nameof(sensors));
     }
 
+    public const int DefaultMaxLoopNestingDepth = 64;
+    public const int DefaultMaxNodeStepsPerPass = 50_000;
+
     public bool IsPlaying { get; private set; }
 
     public bool EnableCornerFailSafe { get; set; } = true;
+
+    public int MaxLoopNestingDepth { get; set; } = DefaultMaxLoopNestingDepth;
+
+    public int MaxNodeStepsPerPass { get; set; } = DefaultMaxNodeStepsPerPass;
 
     public event Action<BlueprintPlaybackProgress>? ProgressChanged;
 
@@ -210,6 +217,9 @@ public sealed class BlueprintGraphPlayer
         BlueprintNode? current = startNode;
         Guid? incomingEdgeId = null;
         var stepsSinceYield = 0;
+        var executedNodeSteps = 0;
+        var maxNodeSteps = Math.Max(1, MaxNodeStepsPerPass);
+        var maxLoopDepth = Math.Max(1, MaxLoopNestingDepth);
 
         while (true)
         {
@@ -217,6 +227,12 @@ public sealed class BlueprintGraphPlayer
             {
                 if (token.IsCancellationRequested) return PlaybackStopReason.StoppedByUser;
                 if (isFailSafeTriggered()) return PlaybackStopReason.EmergencyFailSafe;
+
+                executedNodeSteps++;
+                if (executedNodeSteps > maxNodeSteps)
+                {
+                    throw new InvalidOperationException($"Blueprint graph exceeded safety ceiling of {maxNodeSteps:N0} node steps per execution (cyclic graph aborted).");
+                }
 
                 ReportProgress(current.Id, incomingEdgeId, -1, currentLoopNumber, targetLoops, totalSw.Elapsed.TotalSeconds);
 
@@ -433,6 +449,10 @@ public sealed class BlueprintGraphPlayer
                         var totalIters = Math.Max(0, current.LoopIterations);
                         if (totalIters > 0)
                         {
+                            if (resumeStack.Count >= maxLoopDepth)
+                            {
+                                throw new InvalidOperationException($"Blueprint LoopCount nesting depth exceeded safety cap of {maxLoopDepth} (cyclic LoopCount graph aborted).");
+                            }
                             resumeStack.Push((current, totalIters - 1));
                             nextOutPin = "body_out";
                         }

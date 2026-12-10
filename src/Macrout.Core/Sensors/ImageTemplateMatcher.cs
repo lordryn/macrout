@@ -17,6 +17,9 @@ public static class ImageTemplateMatcher
         int MatchCenterY,
         double Confidence);
 
+    public const int MaxTemplateDimension = 4096;
+    public const int MaxDecompressedTemplateBytes = 16 * 1024 * 1024;
+
     public static string EncodeTemplateBase64(ScreenBgraFrame frame)
     {
         if (frame.Width <= 0 || frame.Height <= 0 || frame.BgraPixels.Length == 0)
@@ -24,38 +27,100 @@ public static class ImageTemplateMatcher
             return string.Empty;
         }
 
+        ValidateTemplateDimensions(frame.Width, frame.Height, out var expectedBytes);
+        if (frame.BgraPixels.Length < expectedBytes)
+        {
+            throw new InvalidDataException($"Template pixel buffer ({frame.BgraPixels.Length} bytes) is smaller than {frame.Width}x{frame.Height}x4 ({expectedBytes} bytes).");
+        }
+
         using var ms = new MemoryStream();
         using (var gz = new GZipStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
         {
-            gz.Write(frame.BgraPixels, 0, frame.BgraPixels.Length);
+            gz.Write(frame.BgraPixels, 0, expectedBytes);
         }
         return Convert.ToBase64String(ms.ToArray());
     }
 
-    public static ScreenBgraFrame? DecodeTemplateBase64(int width, int height, string? base64)
+    public static int ValidateTemplateDimensions(int width, int height, out int expectedBytes)
     {
-        if (width <= 0 || height <= 0 || string.IsNullOrWhiteSpace(base64))
+        if (width <= 0 || width > MaxTemplateDimension || height <= 0 || height > MaxTemplateDimension)
         {
-            return null;
+            throw new InvalidDataException($"Template dimensions {width}x{height} are out of allowed bounds (1..{MaxTemplateDimension}).");
         }
 
         try
         {
-            var compressed = Convert.FromBase64String(base64);
-            using var input = new MemoryStream(compressed);
-            using var gz = new GZipStream(input, CompressionMode.Decompress);
-            using var output = new MemoryStream(width * height * 4);
-            gz.CopyTo(output);
-            var bytes = output.ToArray();
-            if (bytes.Length < width * height * 4)
-            {
-                return null;
-            }
-            return new ScreenBgraFrame(width, height, bytes);
+            expectedBytes = checked(width * height * 4);
         }
-        catch
+        catch (OverflowException ex)
+        {
+            throw new InvalidDataException($"Template dimensions {width}x{height} overflow byte size.", ex);
+        }
+
+        return Math.Min(expectedBytes, MaxDecompressedTemplateBytes);
+    }
+
+    public static ScreenBgraFrame? DecodeTemplateBase64(int width, int height, string? base64)
+    {
+        if (string.IsNullOrWhiteSpace(base64))
         {
             return null;
+        }
+
+        var maxAllowedBytes = ValidateTemplateDimensions(width, height, out var expectedBytes);
+        if (expectedBytes > maxAllowedBytes)
+        {
+            throw new InvalidDataException($"Template size {expectedBytes} bytes exceeds maximum allowed {MaxDecompressedTemplateBytes} bytes.");
+        }
+
+        byte[] compressed;
+        try
+        {
+            compressed = Convert.FromBase64String(base64);
+        }
+        catch (FormatException ex)
+        {
+            throw new InvalidDataException("Invalid Base64 in template image payload.", ex);
+        }
+
+        try
+        {
+            using var input = new MemoryStream(compressed, writable: false);
+            using var gz = new GZipStream(input, CompressionMode.Decompress);
+            var output = new byte[expectedBytes];
+            var totalRead = 0;
+
+            while (totalRead < expectedBytes)
+            {
+                var read = gz.Read(output, totalRead, expectedBytes - totalRead);
+                if (read == 0)
+                {
+                    break;
+                }
+                totalRead += read;
+            }
+
+            if (totalRead < expectedBytes)
+            {
+                throw new InvalidDataException($"Truncated GZip template stream ({totalRead} < {expectedBytes} bytes).");
+            }
+
+            // Probe 1 extra byte to detect GZip bombs that expand past Math.Min(expectedBytes, 16 MB)!
+            Span<byte> extraProbe = stackalloc byte[1];
+            if (gz.Read(extraProbe) > 0)
+            {
+                throw new InvalidDataException($"Decompressed template exceeds safety cap of {maxAllowedBytes} bytes (GZip bomb blocked).");
+            }
+
+            return new ScreenBgraFrame(width, height, output);
+        }
+        catch (InvalidDataException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidDataException("Corrupt GZip template image payload.", ex);
         }
     }
 

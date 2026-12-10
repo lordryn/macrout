@@ -82,6 +82,7 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) =>
         {
             _hwnd = new WindowInteropHelper(this).Handle;
+            _hookService.RegisterProcessWindow(_hwnd);
             Win32WindowInterop.ApplyDarkChromeAndRoundedCorners(_hwnd);
         };
 
