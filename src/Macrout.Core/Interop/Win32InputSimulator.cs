@@ -5,14 +5,28 @@ using static Macrout.Core.Interop.NativeMethods;
 namespace Macrout.Core.Interop;
 
 /// <summary>
-/// Native Win32 input synthesizer using SendInput with virtual-desktop absolute coordinates
-/// and hardware scan codes, plus automatic stuck-input tracking and cleanup.
+/// Native Win32 input synthesizer using Per-Monitor V2 SetCursorPos for Raw-Input-safe
+/// cursor positioning plus SendInput for mouse buttons and hardware scan-code keystrokes,
+/// with automatic stuck-input tracking and cleanup.
 /// </summary>
 public sealed class Win32InputSimulator : IInputSimulator
 {
     private readonly object _heldLock = new();
     private readonly HashSet<string> _heldMouseButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<ushort> _heldVirtualKeys = [];
+
+    /// <summary>
+    /// Brief settle pause (ms) after moving the cursor to a new coordinate before pressing/releasing
+    /// a mouse button so game UIs (e.g. CryEngine/StarEngine, Unreal, Unity) can update hover state
+    /// on the next frame before the click arrives.
+    /// </summary>
+    public int CursorSettleDelayMs { get; set; } = 25;
+
+    /// <summary>
+    /// Minimum press duration (ms) for composite single-step ClickEvent actions so frame-polled
+    /// games do not miss sub-millisecond button pulses.
+    /// </summary>
+    public int ClickHoldDurationMs { get; set; } = 25;
 
     public (int X, int Y) GetCursorPosition()
     {
@@ -35,6 +49,10 @@ public sealed class Win32InputSimulator : IInputSimulator
     {
         MoveCursor(x, y);
         SendMouseButton(button, isDown: true);
+        if (ClickHoldDurationMs > 0)
+        {
+            Thread.Sleep(ClickHoldDurationMs);
+        }
         SendMouseButton(button, isDown: false);
     }
 
@@ -82,33 +100,21 @@ public sealed class Win32InputSimulator : IInputSimulator
         }
     }
 
-    private static void MoveCursor(int x, int y)
+    private void MoveCursor(int x, int y)
     {
+        // IMPORTANT: Use SetCursorPos ONLY — do NOT inject MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE
+        // via SendInput. SendInput with MOUSEEVENTF_ABSOLUTE emits a WM_INPUT (RAWMOUSE) packet whose
+        // lLastX/lLastY hold 0..65535 normalized coordinates; Raw Input games that do not check
+        // MOUSE_MOVE_ABSOLUTE (e.g. CryEngine/StarEngine in Star Citizen) interpret those values as
+        // massive relative mouse deltas and fling the in-game cursor/camera wildly.
+        var hadPos = GetCursorPos(out var before);
         SetCursorPos(x, y);
 
-        var vLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
-        var vTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
-        var vWidth = Math.Max(1, GetSystemMetrics(SM_CXVIRTUALSCREEN));
-        var vHeight = Math.Max(1, GetSystemMetrics(SM_CYVIRTUALSCREEN));
-
-        var normX = (int)Math.Round(((x - vLeft) * 65535.0) / Math.Max(1, vWidth - 1));
-        var normY = (int)Math.Round(((y - vTop) * 65535.0) / Math.Max(1, vHeight - 1));
-
-        var input = new INPUT
+        var moved = !hadPos || Math.Abs(before.X - x) > 1 || Math.Abs(before.Y - y) > 1;
+        if (moved && CursorSettleDelayMs > 0)
         {
-            type = INPUT_MOUSE,
-            U = new InputUnion
-            {
-                mi = new MOUSEINPUT
-                {
-                    dx = Math.Clamp(normX, 0, 65535),
-                    dy = Math.Clamp(normY, 0, 65535),
-                    dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK
-                }
-            }
-        };
-
-        SendInput(1, [input], Marshal.SizeOf<INPUT>());
+            Thread.Sleep(CursorSettleDelayMs);
+        }
     }
 
     private void SendMouseButton(string button, bool isDown, bool trackState = true)

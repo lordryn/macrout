@@ -1,5 +1,8 @@
 # Macrout 3.0 — Native Windows Automation NLE
 
+> [!NOTE]
+> **Looking for the legacy Python / PyQt5 version?** The original Python codebase (v2.x) is preserved on the [`v2-python`](https://github.com/lordryn/macrout/tree/v2-python) branch and [`v2.2`](https://github.com/lordryn/macrout/releases/tag/v2.2) tag.
+
 Macrout is an **Automation Non-Linear Editor (NLE)** for Windows that treats mouse and keyboard input events as discrete, editable timeline objects rather than a flat tape recording.
 
 Ported in **v3.0** from Python/PyQt5 to **native C# / .NET 8 (WPF + Win32 `SetWindowsHookEx` & `SendInput`)**, Macrout runs with zero Python runtime or pip dependencies, Per-Monitor V2 DPI accuracy, sub-millisecond `Stopwatch` timing, and full backward compatibility with Macrout v2/v1 `.json` macro files.
@@ -12,7 +15,7 @@ Ported in **v3.0** from Python/PyQt5 to **native C# / .NET 8 (WPF + Win32 `SetWi
 
 * **100% Native Windows Engine (`Macrout.Core`)**
   * Dedicated low-level Win32 hook pump (`WH_MOUSE_LL` & `WH_KEYBOARD_LL`) that ignores synthetic/injected events and OS key-repeat spam so holding a key records a clean atomic `Press` → `Release` pair.
-  * Native `SendInput` playback using virtual-desktop normalized coordinates and hardware scan codes (`MapVirtualKey`) for multi-monitor and game compatibility.
+  * Native Win32 playback combining Per-Monitor V2 `SetCursorPos` (avoiding `MOUSEEVENTF_ABSOLUTE` Raw Input delta spikes in games) with `SendInput` mouse buttons and hardware scan codes (`MapVirtualKey`) for multi-monitor and game compatibility.
   * Automatic held-input tracking guarantees any pressed mouse buttons or keys are cleanly released on stop or emergency abort.
 * **Fixes & Cleanups Over v2.1**
   * **Full Clipboard Support**: Working **Cut (`Ctrl+X`)**, **Copy (`Ctrl+C`)**, **Paste (`Ctrl+V`)**, and **Duplicate (`Ctrl+D`)** (previously unimplemented stubs in v2.1).
